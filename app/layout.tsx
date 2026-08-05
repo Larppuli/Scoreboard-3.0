@@ -1,30 +1,38 @@
-import "@mantine/core/styles.css";
-import React from "react";
-import {
-  MantineProvider,
-  ColorSchemeScript,
-  mantineHtmlProps,
-} from "@mantine/core";
-import { theme } from "../theme";
+// app/layout.tsx
+import '@mantine/core/styles.css';
+import '@mantine/notifications/styles.css';
+
+import { ColorSchemeScript, MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
+
+import { AuthProvider } from '@/lib/firebase/AuthProvider';
+import { BottomNav } from '@/app/components/BottomNavigation';
 
 export const metadata = {
-  title: "Mantine Next.js template",
-  description: "I am using Mantine with Next.js!",
+  title: 'Poikainscore 3.0',
+  description: 'Kovaa ajoa ja tiukkaa peliä',
 };
 
-export default function RootLayout({ children }: { children: any }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" {...mantineHtmlProps}>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <ColorSchemeScript />
-        <link rel="shortcut icon" href="/favicon.svg" />
-        <meta
-          name="viewport"
-          content="minimum-scale=1, initial-scale=1, width=device-width, user-scalable=no"
-        />
       </head>
+
       <body>
-        <MantineProvider theme={theme}>{children}</MantineProvider>
+        <MantineProvider defaultColorScheme="dark">
+          <Notifications position="top-right" />
+
+          <AuthProvider>
+            {children}
+            <BottomNav />
+          </AuthProvider>
+        </MantineProvider>
       </body>
     </html>
   );
