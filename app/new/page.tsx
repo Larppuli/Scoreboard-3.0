@@ -17,6 +17,9 @@ import {
   IconTrophy, IconPlus 
 } from '@tabler/icons-react';
 import { FriendshipDoc, User, Season, GameDoc, GameLocation } from '@/app/types';
+import '@mantine/core/styles.css';
+import '@mantine/dates/styles.css';
+import '@mantine/notifications/styles.css';
 
 export default function NewGamePage() {
   const router = useRouter();
@@ -264,6 +267,7 @@ export default function NewGamePage() {
               data={sportOptions}
               leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
+              comboboxProps={{ transitionProps: { transition: 'scale-y', duration: 200 } }}
             />
 
             {/* Date Selection */}
@@ -286,6 +290,7 @@ export default function NewGamePage() {
               searchable
               clearable
               {...form.getInputProps('participantIds')}
+              comboboxProps={{ transitionProps: { transition: 'scale-y', duration: 200 } }}
             />
 
             {/* Winner Selection */}
@@ -298,6 +303,7 @@ export default function NewGamePage() {
               disabled={form.values.participantIds.length === 0}
               leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
+              comboboxProps={{ transitionProps: { transition: 'scale-y', duration: 200 } }}
             />
 
             {/* GPS Location Box */}

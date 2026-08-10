@@ -3,25 +3,368 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
-  Container, Paper, Title, Text, Stack, Group, 
+  Container, Title, Text, Stack, Group, 
   Badge, Loader, Center, Card, ThemeIcon, 
-  Button, Table, Tabs, Box 
+  Button, Tabs, Box, SimpleGrid, Progress, Divider
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { Season, GameDoc, User } from '@/app/types';
-import { IconArrowLeft, IconTrophy, IconBallFootball, IconPlayerStop } from '@tabler/icons-react';
+import { Season, GameDoc, User, PlayerStats } from '@/app/types';
+import { 
+  IconArrowLeft, IconTrophy, IconBallFootball, 
+  IconPlayerStop, IconClock, IconCalendar, IconChevronRight,
+  IconChartBar, IconCalendarStats, IconUsers, IconFlame
+} from '@tabler/icons-react';
 
-interface PlayerStats {
-  id: string;
-  name: string;
-  played: number;
-  wins: number;
-  losses: number;
-  points: number;
+function formatDate(timestamp: any): string {
+  return timestamp?.toDate ? timestamp.toDate().toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }) : 'N/A';
 }
 
+// ---------------------------------------------------------------------------
+// LeagueTable
+// ---------------------------------------------------------------------------
+interface LeagueTableProps {
+  leagueTable: PlayerStats[];
+}
+
+function LeagueTable({ leagueTable }: LeagueTableProps) {
+  if (leagueTable.length === 0) {
+    return (
+      <Text c="dimmed" ta="center" py="xl" size="sm">
+        No games recorded in this season yet.
+      </Text>
+    );
+  }
+
+  return (
+    <Box
+      style={{
+        borderRadius: 8,
+        overflow: 'hidden',
+        border: '1px solid var(--mantine-color-dark-5)',
+        backgroundColor: '#1a1d21',
+      }}
+    >
+      {/* Header row */}
+      <Group
+        gap={0}
+        wrap="nowrap"
+        px="sm"
+        py={8}
+        style={{
+          borderBottom: '1px solid var(--mantine-color-dark-5)',
+          backgroundColor: '#15171a',
+        }}
+      >
+        <Box w={28} />
+        <Text size="10px" fw={700} c="dimmed" tt="uppercase" style={{ flex: 1, letterSpacing: '0.4px' }}>
+          Player
+        </Text>
+        <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" w={30} visibleFrom="xs">
+          P
+        </Text>
+        <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
+          W
+        </Text>
+        <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
+          L
+        </Text>
+        <Text
+          size="10px"
+          fw={700}
+          c="dimmed"
+          tt="uppercase"
+          ta="center"
+          w={40}
+          style={{ letterSpacing: '0.4px' }}
+        >
+          Pts
+        </Text>
+      </Group>
+
+      {/* Rows */}
+      {leagueTable.map((row, index) => {
+        const isFirst = index === 0;
+        const zoneColor =
+          index === 0 ? '#ffd43b' : index === 1 ? '#adb5bd' : index === 2 ? '#e8590c' : 'transparent';
+
+        return (
+          <Group
+            key={row.id}
+            gap={0}
+            wrap="nowrap"
+            px="sm"
+            py={7}
+            className="lt-row"
+            style={{
+              borderBottom:
+                index === leagueTable.length - 1 ? 'none' : '1px solid var(--mantine-color-dark-6)',
+              backgroundColor: isFirst ? 'rgba(250, 176, 5, 0.05)' : 'transparent',
+              transition: 'background-color 0.12s ease',
+              cursor: 'default',
+            }}
+          >
+            <style jsx>{`
+              .lt-row:hover {
+                background-color: rgba(255, 255, 255, 0.03);
+              }
+            `}</style>
+
+            {/* Position with zone bar */}
+            <Group gap={5} wrap="nowrap" w={28}>
+              <Box w={3} h={16} bg={zoneColor} style={{ borderRadius: 2, flexShrink: 0 }} />
+              <Text size="xs" fw={700} c={isFirst ? '#ffd43b' : 'gray.5'}>
+                {index + 1}
+              </Text>
+            </Group>
+
+            {/* Name */}
+            <Group gap={6} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
+              {isFirst && <IconTrophy size={12} style={{ color: '#ffd43b', flexShrink: 0 }} />}
+              <Text
+                size="xs"
+                fw={isFirst ? 700 : 500}
+                c={isFirst ? 'white' : 'gray.3'}
+                truncate
+              >
+                {row.name}
+              </Text>
+            </Group>
+
+            {/* Played - hidden on very small screens */}
+            <Text size="xs" c="dimmed" ta="center" w={30} visibleFrom="xs">
+              {row.played}
+            </Text>
+
+            {/* Wins */}
+            <Text size="xs" fw={600} c="green.5" ta="center" w={30}>
+              {row.wins}
+            </Text>
+
+            {/* Losses */}
+            <Text size="xs" c="dimmed" ta="center" w={30}>
+              {row.losses}
+            </Text>
+
+            {/* Points - emphasized like Flashscore's Pts column */}
+            <Box w={40} ta="center">
+              <Text
+                size="xs"
+                fw={800}
+                c={isFirst ? '#ffd43b' : 'white'}
+                style={{
+                  display: 'inline-block',
+                  minWidth: 24,
+                  padding: '2px 4px',
+                  borderRadius: 4,
+                  backgroundColor: isFirst ? 'rgba(250, 176, 5, 0.12)' : 'rgba(255, 255, 255, 0.04)',
+                }}
+              >
+                {row.points}
+              </Text>
+            </Box>
+          </Group>
+        );
+      })}
+    </Box>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SeasonInfoBox
+// ---------------------------------------------------------------------------
+interface SeasonInfoBoxProps {
+  seasonGames: (GameDoc & { id: string })[];
+  leagueTable: PlayerStats[];
+}
+
+function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
+  if (seasonGames.length === 0) {
+    return null;
+  }
+
+  // --- Sports breakdown ---
+  const sportsCount: Record<string, number> = {};
+  seasonGames.forEach((g) => {
+    const sport = g.sport || 'Unknown';
+    sportsCount[sport] = (sportsCount[sport] || 0) + 1;
+  });
+  const sportsBreakdown = Object.entries(sportsCount).sort((a, b) => b[1] - a[1]);
+  const totalGames = seasonGames.length;
+
+  // --- Days with a recorded game (unique calendar days) ---
+  const uniqueDays = new Set<string>();
+  seasonGames.forEach((g) => {
+    if (g.date?.toDate) {
+      uniqueDays.add(g.date.toDate().toDateString());
+    }
+  });
+
+  // --- Average players per game ---
+  const totalParticipantSlots = seasonGames.reduce(
+    (sum, g) => sum + (g.participants?.length || 0),
+    0
+  );
+  const avgPlayersPerGame = totalGames > 0 ? totalParticipantSlots / totalGames : 0;
+
+  // --- Win percentages, sorted for a compact leaderboard ---
+  const winPctList = leagueTable
+    .map((p) => ({
+      ...p,
+      winPct: p.played > 0 ? (p.wins / p.played) * 100 : 0,
+    }))
+    .sort((a, b) => b.winPct - a.winPct || b.played - a.played);
+
+  const mostActive = [...leagueTable].sort((a, b) => b.played - a.played)[0];
+
+  return (
+    <Card
+      withBorder
+      padding="lg"
+      radius="lg"
+      bg="var(--mantine-color-dark-8)"
+      mt="xl"
+      style={{ borderColor: 'var(--mantine-color-dark-5)' }}
+    >
+      <Group gap={8} mb="md">
+        <ThemeIcon color="blue" variant="light" size={26} radius="md">
+          <IconChartBar size={15} />
+        </ThemeIcon>
+        <Text fw={700} size="sm" c="white">
+          Season Insights
+        </Text>
+      </Group>
+
+      {/* Top summary stats */}
+      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mb="lg">
+        <StatTile
+          icon={<IconBallFootball size={14} />}
+          label="Total Games"
+          value={String(totalGames)}
+          color="blue"
+        />
+        <StatTile
+          icon={<IconCalendarStats size={14} />}
+          label="Days Played"
+          value={String(uniqueDays.size)}
+          color="grape"
+        />
+        <StatTile
+          icon={<IconUsers size={14} />}
+          label="Avg Players/Game"
+          value={avgPlayersPerGame.toFixed(1)}
+          color="teal"
+        />
+        <StatTile
+          icon={<IconFlame size={14} />}
+          label="Most Active"
+          value={mostActive ? mostActive.name : '—'}
+          color="orange"
+          isTextValue
+        />
+      </SimpleGrid>
+
+      <Divider color="var(--mantine-color-dark-5)" mb="lg" />
+
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
+        {/* Sports breakdown */}
+        <div>
+          <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
+            Sports Played
+          </Text>
+          <Stack gap={8}>
+            {sportsBreakdown.map(([sport, count]) => {
+              const pct = totalGames > 0 ? (count / totalGames) * 100 : 0;
+              return (
+                <div key={sport}>
+                  <Group justify="space-between" mb={3}>
+                    <Text size="xs" fw={600} c="gray.2">{sport}</Text>
+                    <Text size="xs" c="dimmed">{count} game{count !== 1 ? 's' : ''}</Text>
+                  </Group>
+                  <Progress value={pct} size={6} radius="xl" color="blue" />
+                </div>
+              );
+            })}
+          </Stack>
+        </div>
+
+        {/* Win percentage leaderboard */}
+        <div>
+          <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
+            Win Percentage
+          </Text>
+          <Stack gap={8}>
+            {winPctList.map((p) => (
+              <div key={p.id}>
+                <Group justify="space-between" mb={3}>
+                  <Text size="xs" fw={600} c="gray.2" truncate style={{ maxWidth: '60%' }}>
+                    {p.name}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {p.winPct.toFixed(0)}% ({p.wins}/{p.played})
+                  </Text>
+                </Group>
+                <Progress
+                  value={p.winPct}
+                  size={6}
+                  radius="xl"
+                  color={p.winPct >= 50 ? 'green' : 'red'}
+                />
+              </div>
+            ))}
+          </Stack>
+        </div>
+      </SimpleGrid>
+    </Card>
+  );
+}
+
+// Small reusable stat tile used inside SeasonInfoBox
+function StatTile({
+  icon,
+  label,
+  value,
+  color,
+  isTextValue = false,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  color: string;
+  isTextValue?: boolean;
+}) {
+  return (
+    <Box
+      p="sm"
+      style={{
+        borderRadius: 8,
+        backgroundColor: 'var(--mantine-color-dark-9)',
+        border: '1px solid var(--mantine-color-dark-6)',
+      }}
+    >
+      <Group gap={6} mb={4}>
+        <ThemeIcon color={color} variant="light" size={20} radius="sm">
+          {icon}
+        </ThemeIcon>
+        <Text size="9px" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.3px' }}>
+          {label}
+        </Text>
+      </Group>
+      <Text size={isTextValue ? 'sm' : 'lg'} fw={800} c="white" truncate>
+        {value}
+      </Text>
+    </Box>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SeasonDetailPage
+// ---------------------------------------------------------------------------
 export default function SeasonDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -88,7 +431,7 @@ export default function SeasonDetailPage() {
   const isClosed = season?.status === 'closed';
 
   if (isClosed && season?.standings && Array.isArray(season.standings)) {
-    // Use the locked snapshot from the database if the season is closed
+    // Use snapshot from DB if closed
     season.standings.forEach((entry: any) => {
       const pId = entry.userId;
       statsMap[pId] = {
@@ -101,7 +444,7 @@ export default function SeasonDetailPage() {
       };
     });
   } else {
-    // Dynamic calculation for active seasons
+    // Dynamic calculation for active season
     const baseWinPoints = season?.pointsConfig?.game?.winnerBase ?? 3;
     const baseLosePoints = season?.pointsConfig?.game?.loserBase ?? 2;
 
@@ -146,7 +489,6 @@ export default function SeasonDetailPage() {
       a.losses - b.losses
     );
 
-  // --- End / Close Season Handler ---
   const handleEndSeason = async () => {
     if (!season || season.status === 'closed') return;
 
@@ -155,10 +497,8 @@ export default function SeasonDetailPage() {
 
     setClosing(true);
     try {
-      // 1. Identify the rank 1 champion
       const championId = leagueTable.length > 0 ? leagueTable[0].id : null;
 
-      // 2. Format standings snapshot
       const standingsPayload = leagueTable.map((s, index) => ({
         userId: s.id,
         position: index + 1,
@@ -168,7 +508,6 @@ export default function SeasonDetailPage() {
         played: s.played,
       }));
 
-      // 3. Update Firestore
       const seasonRef = doc(db, 'seasons', season.id);
       await updateDoc(seasonRef, {
         status: 'closed',
@@ -176,7 +515,6 @@ export default function SeasonDetailPage() {
         standings: standingsPayload,
       });
 
-      // 4. Update local state
       setSeason({
         ...season,
         status: 'closed',
@@ -184,10 +522,10 @@ export default function SeasonDetailPage() {
         standings: standingsPayload,
       });
 
-      notifications.show({ color: 'green', title: 'Success', message: 'Season ended and winner locked in successfully!' });
+      notifications.show({ color: 'green', title: 'Success', message: 'Season ended and winner locked in!' });
     } catch (err) {
       console.error('Failed to close season', err);
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to close the season.' });
+      notifications.show({ color: 'red', title: 'Error', message: 'Failed to close season.' });
     } finally {
       setClosing(false);
     }
@@ -195,7 +533,7 @@ export default function SeasonDetailPage() {
 
   if (loading) {
     return (
-      <Center h="100vh">
+      <Center h="100vh" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
       </Center>
     );
@@ -203,196 +541,210 @@ export default function SeasonDetailPage() {
 
   if (!season) {
     return (
-      <Container size="lg" my={40}>
-        <Paper radius="md" p="xl" withBorder shadow="md" ta="center">
-          <Title order={3} mb="md">Season not found</Title>
+      <Container size="md" my={40}>
+        <Box ta="center" py="xl">
+          <Title order={3} c="white" mb="md">Season not found</Title>
           <Button variant="default" onClick={() => router.push('/stats')}>
-            Back to Statistics
+            Back to Seasons
           </Button>
-        </Paper>
+        </Box>
       </Container>
     );
   }
 
   const championName = season.winnerId ? userMap.get(season.winnerId) : null;
+  const isActive = season.status === 'active';
 
   return (
-    <Container size="lg" my={40}>
-      <Paper radius="md" p="md" withBorder shadow="md">
-        <Group justify="space-between" mb="lg">
-          <Button 
-            variant="default" 
-            leftSection={<IconArrowLeft size={16} />}
-            onClick={() => router.push('/stats')}
-          >
-            Back to Seasons
-          </Button>
-          <Group gap="sm">
-            <Badge color={season.status === 'active' ? 'green' : 'gray'} variant="light" size="lg">
-              {season.status.toUpperCase()}
-            </Badge>
-            {season.status === 'active' && (
-              <Button 
-                color="red" 
-                size="xs" 
-                variant="light" 
-                leftSection={<IconPlayerStop size={14} />}
-                loading={closing}
-                onClick={handleEndSeason}
-              >
-                End Season
-              </Button>
-            )}
-          </Group>
-        </Group>
+    <Container size="lg" my={30} pb={80}>
+      {/* Top Action Bar */}
+      <Group justify="space-between" mb="lg">
+        <Button 
+          variant="subtle" 
+          color="gray"
+          leftSection={<IconArrowLeft size={16} />}
+          onClick={() => router.push('/stats')}
+        >
+          Back to Seasons
+        </Button>
 
-        <Group justify="space-between" align="flex-start" mb="xl">
-          <Group gap="sm">
-            <IconTrophy size={28} color="var(--mantine-color-blue-filled)" />
+        <Group gap="xs">
+          <Badge 
+            color={isActive ? 'green' : 'yellow'} 
+            variant={isActive ? 'filled' : 'light'} 
+            size="md"
+            radius="sm"
+            tt="uppercase"
+            fw={700}
+          >
+            {isActive ? 'Active Season' : 'Closed'}
+          </Badge>
+
+          {isActive && (
+            <Button 
+              color="red" 
+              size="xs" 
+              variant="light" 
+              leftSection={<IconPlayerStop size={14} />}
+              loading={closing}
+              onClick={handleEndSeason}
+            >
+              End Season
+            </Button>
+          )}
+        </Group>
+      </Group>
+
+      {/* Season Header Banner */}
+      <Card
+        withBorder
+        padding="xl"
+        radius="lg"
+        bg="var(--mantine-color-dark-8)"
+        mb="xl"
+        style={{ borderColor: 'var(--mantine-color-dark-5)' }}
+      >
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+          <Group gap="md">
+            <ThemeIcon 
+              color={isActive ? 'green' : 'yellow'} 
+              variant="light"
+              size={52} 
+              radius="md"
+            >
+              {isActive ? (
+                <IconClock size={28} />
+              ) : (
+                <IconTrophy size={28} style={{ color: '#ffd43b' }} />
+              )}
+            </ThemeIcon>
             <div>
-              <Title order={2}>{season.name}</Title>
-              <Text c="dimmed" size="sm">
-                {season.startDate?.toDate ? season.startDate.toDate().toLocaleDateString() : 'N/A'} — {season.endDate?.toDate ? season.endDate.toDate().toLocaleDateString() : 'N/A'}
-              </Text>
+              <Title order={2} c="white" fw={800}>
+                {season.name}
+              </Title>
+              <Group gap={6} mt={2}>
+                <IconCalendar size={14} color="var(--mantine-color-dimmed)" />
+                <Text size="xs" c="dimmed" fw={500}>
+                  {formatDate(season.startDate)} – {formatDate(season.endDate)}
+                </Text>
+              </Group>
             </div>
           </Group>
 
-          {season.status === 'closed' && championName && (
-            <Badge color="yellow" size="xl" variant="filled" leftSection={<IconTrophy size={16} />}>
-              Winner: {championName}
-            </Badge>
+          {/* Champion Display if closed */}
+          {!isActive && (
+            <Box 
+              p="sm" 
+              px="md"
+              style={{ 
+                borderRadius: 'var(--mantine-radius-md)',
+                backgroundColor: championName ? 'rgba(250, 176, 5, 0.08)' : 'var(--mantine-color-dark-9)',
+                border: `1px solid ${championName ? 'rgba(250, 176, 5, 0.3)' : 'var(--mantine-color-dark-6)'}`
+              }}
+            >
+              <Group gap={10}>
+                <ThemeIcon color="yellow" variant="light" size="md" radius="sm">
+                  <IconTrophy size={18} style={{ color: '#ffd43b' }} />
+                </ThemeIcon>
+                <div>
+                  <Text size="10px" fw={700} c="#ffd43b" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                    Season Winner
+                  </Text>
+                  <Text size="sm" fw={700} c="white">
+                    {championName || 'No winner recorded'}
+                  </Text>
+                </div>
+              </Group>
+            </Box>
           )}
         </Group>
+      </Card>
 
-        <Tabs defaultValue="table">
-          <Tabs.List mb="md">
-            <Tabs.Tab value="table" leftSection={<IconTrophy size={16} />}>
-              League Table
-            </Tabs.Tab>
-            <Tabs.Tab value="games" leftSection={<IconBallFootball size={16} />}>
-              Games ({seasonGames.length})
-            </Tabs.Tab>
-          </Tabs.List>
+      {/* Content Tabs */}
+      <Tabs defaultValue="table" variant="outline">
+        <Tabs.List mb="lg">
+          <Tabs.Tab 
+            value="table" 
+            leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
+            fw={600}
+          >
+            League Table
+          </Tabs.Tab>
+          <Tabs.Tab 
+            value="games" 
+            leftSection={<IconBallFootball size={16} />}
+            fw={600}
+          >
+            Games ({seasonGames.length})
+          </Tabs.Tab>
+        </Tabs.List>
 
-          <Tabs.Panel value="table">
-            {leagueTable.length === 0 ? (
-              <Text c="dimmed" ta="center" py="xl">
-                No games recorded in this season.
-              </Text>
-            ) : (
-              <Box style={{ overflowX: 'auto' }}>
-                <Table 
-                  striped 
-                  highlightOnHover 
-                  withTableBorder 
-                  withColumnBorders
-                  styles={{
-                    th: { 
-                      backgroundColor: 'var(--mantine-color-dark-6)', 
-                      color: 'white', 
-                      fontWeight: 700, 
-                      fontSize: '11px', 
-                      padding: '6px 4px' 
-                    },
-                    td: { 
-                      padding: '5px 4px', 
-                      fontSize: '11px' 
-                    }
-                  }}
-                >
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th style={{ width: 30, textAlign: 'center' }}>#</Table.Th>
-                      <Table.Th style={{ minWidth: 120 }}>Player</Table.Th>
-                      <Table.Th style={{ width: 35, textAlign: 'center' }}>P</Table.Th>
-                      <Table.Th style={{ width: 35, textAlign: 'center' }}>W</Table.Th>
-                      <Table.Th style={{ width: 35, textAlign: 'center' }}>L</Table.Th>
-                      <Table.Th style={{ width: 45, textAlign: 'center' }}>Pts</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {leagueTable.map((row, index) => (
-                      <Table.Tr key={row.id}>
-                        <Table.Td ta="center" fw={700}>
-                          <Group gap={2} justify="center" wrap="nowrap">
-                            <Box 
-                              w={5} 
-                              h={10}
-                              mt={1} 
-                              bg={
-                                index === 0 
-                                  ? 'yellow.4' 
-                                  : index === 1 
-                                  ? 'gray.4' 
-                                  : index === 2 
-                                  ? 'orange.5' 
-                                  : 'transparent'
-                              } 
-                              style={{ 
-                                borderRadius: 2,
-                                ...(index === 0 && {
-                                  boxShadow: '0 0 8px var(--mantine-color-yellow-4)',
-                                  filter: 'brightness(1.2)'
-                                })
-                              }} 
-                            />
-                            {index + 1}
-                          </Group>
-                        </Table.Td>
-                        <Table.Td fw={index === 0 ? 700 : 500}>{row.name}</Table.Td>
-                        <Table.Td ta="center">{row.played}</Table.Td>
-                        <Table.Td ta="center" c="teal" fw={600}>{row.wins}</Table.Td>
-                        <Table.Td ta="center" c="dimmed">{row.losses}</Table.Td>
-                        <Table.Td ta="center" fw={800} c="blue">
-                          {row.points}
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Box>
-            )}
-          </Tabs.Panel>
+        <Tabs.Panel value="table">
+          <LeagueTable leagueTable={leagueTable} />
+          <SeasonInfoBox seasonGames={seasonGames} leagueTable={leagueTable} />
+        </Tabs.Panel>
 
-          <Tabs.Panel value="games">
-            {seasonGames.length === 0 ? (
-              <Text c="dimmed" ta="center" py="xl">
-                No games played in this season yet.
-              </Text>
-            ) : (
-              <Stack gap="sm">
-                {seasonGames.map((game) => (
+        <Tabs.Panel value="games">
+          {seasonGames.length === 0 ? (
+            <Text c="dimmed" ta="center" py="xl" size="sm">
+              No games played in this season yet.
+            </Text>
+          ) : (
+            <Stack gap="xs">
+              {seasonGames.map((game) => {
+                const winnerName = userMap.get(game.winnerId);
+
+                return (
                   <Card 
                     key={game.id} 
                     withBorder 
                     padding="sm" 
-                    radius="sm"
-                    style={{ cursor: 'pointer', transition: 'transform 0.1s ease' }}
+                    radius="md"
+                    bg="var(--mantine-color-dark-8)"
+                    style={{ 
+                      borderColor: 'var(--mantine-color-dark-5)', 
+                      cursor: 'pointer',
+                      transition: 'border-color 0.15s ease'
+                    }}
+                    className="game-row-card"
                     onClick={() => router.push(`/games/${game.id}`)}
                   >
-                    <Group justify="space-between">
-                      <Group>
-                        <ThemeIcon color="blue" variant="light" size="sm">
-                          <IconBallFootball size={14} />
+                    <style jsx>{`
+                      .game-row-card:hover {
+                        border-color: var(--mantine-color-blue-6);
+                      }
+                    `}</style>
+
+                    <Group justify="space-between" align="center">
+                      <Group gap="sm">
+                        <ThemeIcon color="blue" variant="light" size={32} radius="md">
+                          <IconBallFootball size={16} />
                         </ThemeIcon>
                         <div>
-                          <Text fw={700} size="xs">{game.sport}</Text>
-                          <Text c="dimmed" size="9px">
-                            {game.date?.toDate ? game.date.toDate().toLocaleDateString() : 'N/A'} • {game.participants?.length || 0} players
+                          <Text fw={700} size="xs" c="white">{game.sport}</Text>
+                          <Text c="dimmed" size="10px">
+                            {formatDate(game.date)} • {game.participants?.length || 0} players
                           </Text>
                         </div>
                       </Group>
-                      <Badge color="green" variant="outline" size="xs">
-                        Winner: {userMap.get(game.winnerId) || 'Unknown'}
-                      </Badge>
+
+                      <Group gap="xs">
+                        <Group gap={4}>
+                          <IconTrophy size={14} style={{ color: '#ffd43b' }} />
+                          <Text size="xs" fw={600} c="yellow.4">
+                            {winnerName || 'Unknown'}
+                          </Text>
+                        </Group>
+                        <IconChevronRight size={14} color="var(--mantine-color-dimmed)" />
+                      </Group>
                     </Group>
                   </Card>
-                ))}
-              </Stack>
-            )}
-          </Tabs.Panel>
-        </Tabs>
-      </Paper>
+                );
+              })}
+            </Stack>
+          )}
+        </Tabs.Panel>
+      </Tabs>
     </Container>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   Container, Paper, Text, Button, Group, 
-  Autocomplete, MultiSelect, Stack, Loader, Center, Alert, Select, Badge, Modal 
+  Autocomplete, MultiSelect, Stack, Loader, Center, Select, Badge, Modal, ThemeIcon, Box, Title 
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
@@ -12,7 +12,10 @@ import { notifications } from '@mantine/notifications';
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, Timestamp, collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
-import { IconBallFootball, IconMapPin, IconInfoCircle, IconArrowLeft, IconTrash } from '@tabler/icons-react';
+import { 
+  IconBallFootball, IconMapPin, IconArrowLeft, 
+  IconTrash, IconTrophy, IconEdit 
+} from '@tabler/icons-react';
 import { FriendshipDoc, User, GameDoc, GameLocation } from '@/app/types';
 
 export default function EditGamePage() {
@@ -29,7 +32,7 @@ export default function EditGamePage() {
   
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [gameData, setGameData] = useState<GameDoc | null>(null);
+  const [, setGameData] = useState<GameDoc | null>(null);
 
   const form = useForm({
     initialValues: {
@@ -205,7 +208,7 @@ export default function EditGamePage() {
 
   if (authLoading || loading) {
     return (
-      <Center h="100vh">
+      <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
       </Center>
     );
@@ -213,21 +216,23 @@ export default function EditGamePage() {
 
   const friendOptions = friends.map((f) => ({
     value: f.id,
-    label: (f.displayName || f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
+    label: (f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
   }));
 
   const participantWinnerOptions = friends
     .filter((f) => form.values.participantIds.includes(f.id))
     .map((f) => ({
       value: f.id,
-      label: (f.displayName || f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
+      label: (f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
     }));
 
   return (
-    <Container size={480} my={40}>
-      <Group justify="space-between" mb="md">
+    <Container size={520} my={30} pb={80}>
+      {/* Top Action Bar */}
+      <Group justify="space-between" mb="lg">
         <Button 
-          variant="default" 
+          variant="subtle" 
+          color="gray"
           size="xs"
           leftSection={<IconArrowLeft size={16} />}
           onClick={() => router.back()}
@@ -245,80 +250,122 @@ export default function EditGamePage() {
         </Button>
       </Group>
 
-      <Paper radius="md" p="xl" withBorder shadow="md">
+      {/* Main Card */}
+      <Paper 
+        radius="lg" 
+        p="xl" 
+        withBorder 
+        bg="var(--mantine-color-dark-8)" 
+        style={{ borderColor: 'var(--mantine-color-dark-5)' }}
+      >
         <form onSubmit={handleSubmit}>
           <Stack gap="md">
-            <Group justify="space-between" align="center">
-              <Text fw={700} size="lg">Edit Game</Text>
-              <Badge color="blue" variant="light">ID: {gameId.slice(0, 6)}...</Badge>
+            {/* Header */}
+            <Group justify="space-between" align="center" mb={4}>
+              <Group gap="sm">
+                <ThemeIcon color="blue" variant="light" size={40} radius="md">
+                  <IconEdit size={22} />
+                </ThemeIcon>
+                <div>
+                  <Title order={3} c="white" fw={800}>Edit Match</Title>
+                  <Text size="xs" c="dimmed">Update details, players, or GPS location</Text>
+                </div>
+              </Group>
+              <Badge color="gray" variant="light" size="sm" radius="sm">
+                ID: {gameId}
+              </Badge>
             </Group>
 
+            {/* Sport Selection */}
             <Autocomplete
               label="Sport"
-              placeholder="Select or type a new sport"
+              placeholder="Select or type a sport"
               required
-              size="md"
+              size="sm"
               data={sportOptions}
+              leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
             />
 
+            {/* Date Input */}
             <DateInput
               label="Game Date"
               placeholder="Pick date"
               required
-              size="md"
+              size="sm"
               maxDate={new Date()}
               {...form.getInputProps('date')}
             />
 
+            {/* Participants */}
             <MultiSelect
               label="Participants"
               placeholder="Select players from your friends"
               required
-              size="md"
+              size="sm"
               data={friendOptions}
               searchable
               clearable
               {...form.getInputProps('participantIds')}
             />
 
+            {/* Winner Selection */}
             <Select
               label="Winner"
               placeholder="Select match winner"
               required
-              size="md"
+              size="sm"
               data={participantWinnerOptions}
               disabled={form.values.participantIds.length === 0}
+              leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
             />
 
-            <Stack gap={6}>
-              <Text size="sm" fw={500}>Location</Text>
-              <Group justify="space-between">
-                <Text size="sm" c="dimmed">
-                  Coordinates: {form.values.locationText}
-                </Text>
+            {/* Location Inset Box */}
+            <Box 
+              p="xs" 
+              px="sm"
+              mt={4}
+              style={{ 
+                borderRadius: 'var(--mantine-radius-md)',
+                backgroundColor: 'var(--mantine-color-dark-9)',
+                border: '1px solid var(--mantine-color-dark-6)'
+              }}
+            >
+              <Group justify="space-between" align="center">
+                <Stack gap={2}>
+                  <Text size="10px" tt="uppercase" fw={700} c="dimmed">
+                    Match Coordinates
+                  </Text>
+                  <Text size="xs" fw={600} c="gray.3">
+                    {form.values.locationText}
+                  </Text>
+                </Stack>
                 <Button 
                   variant="light" 
+                  color="blue"
                   size="xs" 
                   leftSection={<IconMapPin size={14} />}
                   loading={gettingLocation}
                   onClick={handleGetLocation}
                 >
-                  Get GPS Location
+                  Acquire GPS
                 </Button>
               </Group>
-            </Stack>
+            </Box>
 
+            {/* Submit Button */}
             <Button 
               type="submit" 
               fullWidth 
-              mt="xl" 
+              mt="md" 
               size="md" 
+              radius="md"
               loading={submitting}
               leftSection={<IconBallFootball size={18} />}
+              style={{ fontWeight: 600 }}
             >
-              Update Game
+              Save Changes
             </Button>
           </Stack>
         </form>
@@ -328,18 +375,22 @@ export default function EditGamePage() {
       <Modal
         opened={deleteModalOpened}
         onClose={() => setDeleteModalOpened(false)}
-        title={<Text fw={700}>Confirm Game Deletion</Text>}
+        title={<Text fw={700} c="white">Confirm Game Deletion</Text>}
         centered
+        styles={{
+          content: { backgroundColor: 'var(--mantine-color-dark-8)', border: '1px solid var(--mantine-color-dark-5)' },
+          header: { backgroundColor: 'var(--mantine-color-dark-8)' },
+        }}
       >
-        <Text size="sm" mb="xl">
-          Are you sure you want to delete this game? This action cannot be undone.
+        <Text size="sm" c="dimmed" mb="xl">
+          Are you sure you want to delete this game? This action cannot be undone and will remove it from all stats.
         </Text>
         <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={() => setDeleteModalOpened(false)}>
+          <Button variant="default" size="xs" onClick={() => setDeleteModalOpened(false)}>
             Cancel
           </Button>
-          <Button color="red" loading={deleting} onClick={handleDeleteGame}>
-            Delete
+          <Button color="red" size="xs" loading={deleting} onClick={handleDeleteGame}>
+            Delete Game
           </Button>
         </Group>
       </Modal>

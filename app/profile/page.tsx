@@ -3,28 +3,31 @@
 import { useEffect, useState } from 'react';
 import { 
   Container, Paper, Title, Text, Button, Stack, Group, 
-  Avatar, Indicator, Modal, Table, rem 
+  Avatar, Indicator, Modal, Table, ThemeIcon, Box, Badge, Loader, Center 
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
-import { IconUsers, IconBell, IconLogout, IconMedal, IconTrophy } from '@tabler/icons-react';
+import { 
+  IconUsers, IconBell, IconLogout, IconMedal, 
+  IconTrophy, IconUserCheck, IconUserX, IconUser 
+} from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
 import { db, auth } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
-import { Friendship, FriendshipDoc, User, Season } from '@/app/types';
+import { Friendship, FriendshipDoc, User } from '@/app/types';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const [pendingRequests, setPendingRequests] = useState<(Friendship & { senderUser?: User })[]>([]);
   const [modalOpened, setModalOpened] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
   const [podiumCounts, setPodiumCounts] = useState({ first: 0, second: 0, third: 0 });
 
-  // Fetch pending friend requests and season standings for podium counts
   useEffect(() => {
     async function fetchData() {
       if (!user) return;
@@ -75,11 +78,15 @@ export default function ProfilePage() {
         setPodiumCounts({ first: firstCount, second: secondCount, third: thirdCount });
       } catch (err) {
         console.error('Failed to load profile data', err);
+      } finally {
+        setLoadingData(false);
       }
     }
 
-    fetchData();
-  }, [user]);
+    if (!authLoading && user) {
+      fetchData();
+    }
+  }, [user, authLoading]);
 
   const handleAcceptRequest = async (friendshipId: string) => {
     setActionLoadingId(friendshipId);
@@ -122,13 +129,33 @@ export default function ProfilePage() {
     }
   };
 
+  if (authLoading || loadingData) {
+    return (
+      <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
+        <Loader size="lg" />
+      </Center>
+    );
+  }
+
   return (
-    <Container size={480} my={50}>
-      <Group justify="flex-end" mb="md">
-        <Indicator inline processing disabled={pendingRequests.length === 0} color="red" size={12}>
+    <Container size={500} my={30} pb={80}>
+      {/* Top Header Bar */}
+      <Group justify="space-between" align="center" mb="lg">
+        <Group gap="sm">
+          <ThemeIcon color="blue" variant="light" size={40} radius="md">
+            <IconUser size={22} />
+          </ThemeIcon>
+          <div>
+            <Title order={3} c="white" fw={800}>Profile</Title>
+            <Text size="xs" c="dimmed">Account settings & achievements</Text>
+          </div>
+        </Group>
+
+        <Indicator inline processing disabled={pendingRequests.length === 0} color="red" size={10} offset={2}>
           <Button
-            variant="default"
-            size="compact-sm"
+            variant="light"
+            color="gray"
+            size="xs"
             leftSection={<IconBell size={16} />}
             onClick={() => setModalOpened(true)}
           >
@@ -137,53 +164,97 @@ export default function ProfilePage() {
         </Indicator>
       </Group>
 
-      <Paper radius="lg" p="xl" withBorder shadow="md">
-        <Stack align="center" mb={20}>
+      {/* Profile Card */}
+      <Paper 
+        radius="lg" 
+        p="xl" 
+        withBorder 
+        bg="var(--mantine-color-dark-8)" 
+        style={{ borderColor: 'var(--mantine-color-dark-5)' }}
+      >
+        <Stack align="center" mb="lg">
           <Avatar 
             src={user?.photoURL} 
-            size={80} 
-            radius={80} 
+            size={88} 
+            radius="xl" 
             color="blue"
-            mb="xs"
+            style={{ 
+              border: '2px solid var(--mantine-color-blue-6)',
+              boxShadow: '0 0 16px rgba(34, 139, 230, 0.25)' 
+            }}
           >
             {user?.displayName?.charAt(0) || user?.email?.charAt(0) || 'U'}
           </Avatar>
-          <Title order={2} ta="center" fw={900} style={{ letterSpacing: rem(-0.5) }}>
-            {user?.displayName || 'My Profile'}
-          </Title>
-          <Text c="dimmed" fz="sm" ta="center" mt={-6}>
-            {user?.email}
-          </Text>
+          <div style={{ textAlign: 'center' }}>
+            <Title order={3} c="white" fw={800}>
+              {user?.displayName || 'My Profile'}
+            </Title>
+            <Text c="dimmed" size="xs" mt={2}>
+              {user?.email}
+            </Text>
+          </div>
         </Stack>
 
-        {/* Season Medals / Podium Finishes Overview */}
-        <Group justify="center" gap="xl" mb={30} p="xs" bg="var(--mantine-color-default-hover)" style={{ borderRadius: rem(8) }}>
-          <Group gap={6}>
-            <IconTrophy size={20} color="var(--mantine-color-yellow-6)" />
-            <Text size="sm" fw={700}>{podiumCounts.first}</Text>
-            <Text size="xs" c="dimmed">1st</Text>
-          </Group>
-          <Group gap={6}>
-            <IconMedal size={20} color="var(--mantine-color-gray-5)" />
-            <Text size="sm" fw={700}>{podiumCounts.second}</Text>
-            <Text size="xs" c="dimmed">2nd</Text>
-          </Group>
-          <Group gap={6}>
-            <IconMedal size={20} color="var(--mantine-color-orange-7)" />
-            <Text size="sm" fw={700}>{podiumCounts.third}</Text>
-            <Text size="xs" c="dimmed">3rd</Text>
-          </Group>
-        </Group>
+        {/* Career Trophies / Podium Finishes Banner */}
+        <Box 
+          p="md" 
+          mb="xl" 
+          style={{ 
+            borderRadius: 'var(--mantine-radius-md)',
+            backgroundColor: 'var(--mantine-color-dark-9)',
+            border: '1px solid var(--mantine-color-dark-6)'
+          }}
+        >
+          <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" mb="sm" style={{ letterSpacing: '0.5px' }}>
+            Season Career Trophies
+          </Text>
 
-        <Stack gap="md">
+          <Group justify="space-around" align="center">
+            {/* 1st Place */}
+            <Stack gap={2} align="center">
+              <Group gap={4}>
+                <IconTrophy size={18} style={{ color: '#ffd43b', filter: 'drop-shadow(0 0 4px rgba(250, 176, 5, 0.6))' }} />
+                <Text size="md" fw={800} c="white">{podiumCounts.first}</Text>
+              </Group>
+              <Badge size="xs" variant="light" color="yellow" radius="sm">
+                1st Place
+              </Badge>
+            </Stack>
+
+            {/* 2nd Place */}
+            <Stack gap={2} align="center">
+              <Group gap={4}>
+                <IconMedal size={18} style={{ color: '#ced4da' }} />
+                <Text size="md" fw={800} c="white">{podiumCounts.second}</Text>
+              </Group>
+              <Badge size="xs" variant="light" color="gray" radius="sm">
+                2nd Place
+              </Badge>
+            </Stack>
+
+            {/* 3rd Place */}
+            <Stack gap={2} align="center">
+              <Group gap={4}>
+                <IconMedal size={18} style={{ color: '#f59f00' }} />
+                <Text size="md" fw={800} c="white">{podiumCounts.third}</Text>
+              </Group>
+              <Badge size="xs" variant="light" color="orange" radius="sm">
+                3rd Place
+              </Badge>
+            </Stack>
+          </Group>
+        </Box>
+
+        {/* Actions */}
+        <Stack gap="sm">
           <Button
             variant="light"
             color="blue"
-            size="lg"
-            h={60}
-            leftSection={<IconUsers style={{ width: rem(22), height: rem(22) }} />}
+            size="md"
+            radius="md"
+            leftSection={<IconUsers size={18} />}
             onClick={() => router.push('/profile/friends')}
-            justify="center"
+            style={{ fontWeight: 600 }}
           >
             Manage Friends
           </Button>
@@ -191,31 +262,35 @@ export default function ProfilePage() {
           <Button
             variant="light"
             color="red"
-            size="lg"
-            h={60}
+            size="md"
+            radius="md"
             loading={loggingOut}
-            leftSection={<IconLogout style={{ width: rem(22), height: rem(22) }} />}
+            leftSection={<IconLogout size={18} />}
             onClick={handleLogout}
-            justify="center"
+            style={{ fontWeight: 600 }}
           >
             Log Out
           </Button>
         </Stack>
       </Paper>
 
-      {/* Popup Modal for Friend Requests */}
+      {/* Notifications Modal for Pending Friend Requests */}
       <Modal 
         opened={modalOpened} 
         onClose={() => setModalOpened(false)} 
-        title={<Text fw={700}>Pending Friend Requests</Text>}
+        title={<Text fw={700} c="white">Pending Friend Requests</Text>}
         centered
+        styles={{
+          content: { backgroundColor: 'var(--mantine-color-dark-8)', border: '1px solid var(--mantine-color-dark-5)' },
+          header: { backgroundColor: 'var(--mantine-color-dark-8)' },
+        }}
       >
         {pendingRequests.length === 0 ? (
-          <Text c="dimmed" ta="center" py="xl">
+          <Text c="dimmed" ta="center" py="xl" size="sm">
             No pending friend requests
           </Text>
         ) : (
-          <Table verticalSpacing="md" striped>
+          <Table verticalSpacing="xs" horizontalSpacing="xs">
             <Table.Tbody>
               {pendingRequests.map((req) => {
                 const isLoading = actionLoadingId === req.id;
@@ -223,19 +298,22 @@ export default function ProfilePage() {
 
                 return (
                   <Table.Tr key={req.id}>
-                    <Table.Td>
-                      <Group gap="sm">
-                        <Avatar radius="xl" color="blue">
+                    <Table.Td style={{ borderBottom: '1px solid var(--mantine-color-dark-6)' }}>
+                      <Group gap="xs" wrap="nowrap">
+                        <Avatar radius="xl" size="sm" color="blue">
                           {senderName.charAt(0)}
                         </Avatar>
-                        <Text fw={500}>{senderName}</Text>
+                        <Text fw={600} size="xs" c="white" truncate maw={140}>
+                          {senderName}
+                        </Text>
                       </Group>
                     </Table.Td>
-                    <Table.Td ta="right">
-                      <Group justify="flex-end" gap="xs">
+                    <Table.Td ta="right" style={{ borderBottom: '1px solid var(--mantine-color-dark-6)' }}>
+                      <Group justify="flex-end" gap={6} wrap="nowrap">
                         <Button
                           size="xs"
                           color="green"
+                          leftSection={<IconUserCheck size={12} />}
                           loading={isLoading}
                           onClick={() => handleAcceptRequest(req.id)}
                         >
@@ -245,6 +323,7 @@ export default function ProfilePage() {
                           size="xs"
                           variant="subtle"
                           color="red"
+                          leftSection={<IconUserX size={12} />}
                           loading={isLoading}
                           onClick={() => handleDeclineRequest(req.id)}
                         >

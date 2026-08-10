@@ -59,31 +59,6 @@ export default function StatsPage() {
         </div>
       </Group>
 
-      {/* Subtler, sleek map navigation banner */}
-      <UnstyledButton
-        onClick={() => router.push('/games/map')}
-        style={{
-          width: '100%',
-          display: 'block',
-          padding: '14px 18px',
-          borderRadius: 'var(--mantine-radius-md)',
-          backgroundColor: 'var(--mantine-color-dark-8)',
-          border: '1px solid var(--mantine-color-dark-5)',
-          transition: 'background-color 0.15s ease, border-color 0.15s ease',
-        }}
-        className="map-banner-btn"
-      >
-        <Group justify="space-between" align="center">
-          <Group gap="sm">
-            <IconMapPin size={20} style={{ color: 'var(--mantine-color-dimmed)' }} />
-            <div>
-              <Text fw={600} c="gray.2" size="sm">Explore Game Map</Text>
-              <Text size="xs" c="dimmed">View all recorded match locations</Text>
-            </div>
-          </Group>
-          <IconChevronRight size={16} style={{ color: 'var(--mantine-color-dimmed)' }} />
-        </Group>
-      </UnstyledButton>
 
       {seasons.length === 0 ? (
         <Text c="dimmed" ta="center" py={60}>

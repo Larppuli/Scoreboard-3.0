@@ -20,6 +20,15 @@ export type WithId<T> = T & { id: string };
 // Users & permissions
 // ---------------------------------------------------------------------------
 
+export interface PlayerStats {
+  id: string;
+  name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  points: number;
+}
+
 export interface UserPermissions {
   canEdit: boolean;
   canDelete: boolean;
