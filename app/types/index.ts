@@ -35,6 +35,7 @@ export interface UserPermissions {
 }
 
 export interface UserDoc {
+  id: string;
   displayName: string;
   email: string;
   isAdmin: boolean;
@@ -185,3 +186,12 @@ export type UserWithFriendshipStatus = User & {
   friendshipStatus?: 'none' | 'pending_sent' | 'pending_received' | 'accepted';
   friendshipId?: string;
 };
+
+// ---------------------------------------------------------------------------
+// Authorization
+// ---------------------------------------------------------------------------
+
+export interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+}
