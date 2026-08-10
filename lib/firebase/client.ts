@@ -4,13 +4,13 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAQlGyG1NXjDcCYzoxiEmehbX33PmxjuCw",
-  authDomain: "scoreboard3-6c18d.firebaseapp.com",
-  projectId: "scoreboard3-6c18d",
-  storageBucket: "scoreboard3-6c18d.firebasestorage.app",
-  messagingSenderId: "502671591545",
-  appId: "1:502671591545:web:570e5e16f5d2c551906ca8",
-  measurementId: "G-F80WZZL60N"
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 // Initialize Firebase (preventing duplicate initialization on hot-reloads)
