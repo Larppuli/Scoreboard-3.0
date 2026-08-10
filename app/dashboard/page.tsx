@@ -180,21 +180,11 @@ export default function DashboardLandingPage() {
             bg="var(--mantine-color-dark-8)" 
             style={{ borderColor: 'var(--mantine-color-dark-5)' }}
           >
-            <Group justify="space-between" mb="md">
-              <Group gap="xs">
+              <Group gap="xs" mb="md">
                 <IconBallFootball size={20} style={{ color: 'var(--mantine-color-blue-4)' }} />
                 <Title order={4} c="white">Recent Games</Title>
               </Group>
-              <Button 
-                variant="subtle" 
-                size="compact-sm" 
-                color="blue"
-                rightSection={<IconChevronRight size={14} />}
-                onClick={() => router.push('/games')}
-              >
-                View all
-              </Button>
-            </Group>
+
 
             {recentGames.length === 0 ? (
               <Text c="dimmed" ta="center" py="xl" size="sm">
