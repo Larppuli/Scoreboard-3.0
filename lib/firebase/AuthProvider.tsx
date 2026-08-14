@@ -41,7 +41,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const userSnap = await getDoc(userDocRef);
 
           if (userSnap.exists()) {
-            // Tell TS that the document data contains UserDoc fields EXCEPT 'id'
             const data = userSnap.data() as Omit<UserDoc, 'id'>;
             
             setUser({
@@ -65,25 +64,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, []);
 
-  // Automatic Route Guarding
+  // Automatic Route Guarding & Redirection
   useEffect(() => {
     if (loading) return;
 
     const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
-    if (!firebaseUser && !isPublicRoute) {
-      router.push('/login');
+    // 1. Root route redirection
+    if (pathname === '/') {
+      router.replace(firebaseUser ? '/dashboard' : '/login');
+      return;
     }
 
+    // 2. Redirect unauthenticated users away from protected routes
+    if (!firebaseUser && !isPublicRoute) {
+      router.replace('/login');
+      return;
+    }
+
+    // 3. Redirect authenticated users away from public routes (/login, /register)
     if (firebaseUser && isPublicRoute) {
-      router.push('/dashboard');
+      router.replace('/dashboard');
+      return;
     }
   }, [firebaseUser, loading, pathname, router]);
 
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
-  // Show spinner while resolving auth state on protected pages
-  if (loading && !isPublicRoute) {
+  // Show spinner while checking auth on protected routes or root
+  if (loading && (!isPublicRoute || pathname === '/')) {
     return (
       <Center h="100vh">
         <Loader size="lg" type="dots" />
