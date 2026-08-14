@@ -9,9 +9,11 @@ import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase/client';
 import { IconBallFootball } from '@tabler/icons-react';
 import { UserDoc } from '@/app/types';
+import { useState } from 'react';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
   
   const form = useForm({
     initialValues: { name: '', email: '', password: '' },
@@ -23,51 +25,58 @@ export default function RegisterPage() {
   });
 
   const handleSubmit = form.onSubmit(async (values) => {
-    try {
-      const usersRef = collection(db, 'users');
-      const q = query(usersRef, where('displayName', '==', values.name.trim()));
-      const querySnapshot = await getDocs(q);
+  setLoading(true);
+  try {
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('displayName', '==', values.name.trim()));
+    const querySnapshot = await getDocs(q);
 
-      if (!querySnapshot.empty) {
-        notifications.show({
-          color: 'red',
-          title: 'Registration failed',
-          message: 'This username is already taken. Please choose another one.',
-        });
-        return;
-      }
-
-      // Proceed with user creation if name is unique
-      const cred = await createUserWithEmailAndPassword(auth, values.email, values.password);
-      await updateProfile(cred.user, { displayName: values.name.trim() });
-      
-      // Explicitly typed using UserDoc structure from lib/types.ts
-      const newUser: UserDoc = {
-        displayName: values.name.trim(),
-        email: values.email,
-        isAdmin: false,
-        permissions: {
-          canEdit: false,
-          canDelete: false,
-        },
-        pushTokens: [],
-        createdAt: serverTimestamp() as any,
-      };
-
-      await setDoc(doc(db, 'users', cred.user.uid), newUser);
-      
-      router.push('/dashboard');
-    } catch (err: any) {
-      let message = 'Please try again later.';
-      if (err.code === 'auth/email-already-in-use') message = 'This email is already registered.';
-      
-      notifications.show({ 
-        color: 'red', 
-        title: 'Registration failed', 
-        message: message 
+    if (!querySnapshot.empty) {
+      notifications.show({
+        color: 'red',
+        title: 'Registration failed',
+        message: 'This username is already taken. Please choose another one.',
       });
+      setLoading(false);
+      return;
     }
-  });
+
+    // 1. Create auth user
+    const cred = await createUserWithEmailAndPassword(auth, values.email, values.password);
+    
+    // 2. Update display name in Firebase Auth
+    await updateProfile(cred.user, { displayName: values.name.trim() });
+    
+    // 3. Create user document in Firestore
+    const newUser: UserDoc = {
+      id: cred.user.uid,
+      displayName: values.name.trim(),
+      email: values.email,
+      isAdmin: false,
+      permissions: {
+        canEdit: false,
+        canDelete: false,
+      },
+      pushTokens: [],
+      createdAt: serverTimestamp() as any,
+    };
+
+    await setDoc(doc(db, 'users', cred.user.uid), newUser);
+    
+    // ❌ REMOVED: router.push('/dashboard');
+    // AuthProvider will automatically redirect to /dashboard once Firebase Auth updates!
+  } catch (err: any) {
+    setLoading(false); // Reset loading state on error
+    let message = 'Please try again later.';
+    if (err.code === 'auth/email-already-in-use') message = 'This email is already registered.';
+    
+    notifications.show({ 
+      color: 'red', 
+      title: 'Registration failed', 
+      message: message 
+    });
+  }
+});
 
   return (
     <Container size={460} my={80}>

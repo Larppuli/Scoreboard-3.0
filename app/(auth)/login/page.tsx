@@ -19,18 +19,17 @@ export default function LoginPage() {
     },
   });
 
-  const handleSubmit = form.onSubmit(async (values) => {
-    try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.push('/dashboard');
-    } catch (err: any) {
-      notifications.show({ 
-        color: 'red', 
-        title: 'Login failed', 
-        message: 'Incorrect email or password' 
-      });
-    }
-  });
+const handleSubmit = form.onSubmit(async (values) => {
+  try {
+    await signInWithEmailAndPassword(auth, values.email, values.password);
+  } catch (err: any) {
+    notifications.show({ 
+      color: 'red', 
+      title: 'Login failed', 
+      message: 'Incorrect email or password' 
+    });
+  }
+});
 
   return (
     <Container size={460} my={80}>
