@@ -1,13 +1,17 @@
-// app/api/cron/check-seasons/route.ts
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/firebase/client';
 import { 
   collection, query, where, getDocs, 
-  doc, updateDoc, addDoc, Timestamp 
+  doc, updateDoc, addDoc 
 } from 'firebase/firestore';
+import { 
+  createSeason, 
+  createNextHalfYearSeason, 
+  prepareCloseSeasonPayload 
+} from '@/lib/utils/seasons';
+import { GameDoc } from '@/app/types';
 
 export async function GET(request: Request) {
-  // 1. Authenticate Cron call
   const authHeader = request.headers.get('authorization');
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -15,92 +19,45 @@ export async function GET(request: Request) {
 
   try {
     const seasonsRef = collection(db, 'seasons');
-    
-    // 2. Query ALL currently active seasons (no date check)
-    const activeSeasonsQuery = query(
-      seasonsRef, 
-      where('status', '==', 'active')
-    );
-    const activeSnap = await getDocs(activeSeasonsQuery);
+    const activeSnap = await getDocs(query(seasonsRef, where('status', '==', 'active')));
 
     const closedSeasonsInfo = [];
+    let previousEndDate: Date | undefined;
 
-    // --- STEP A: CLOSE CURRENT ACTIVE SEASON(S) IF ANY EXIST ---
+    // STEP 1: CLOSE ACTIVE SEASONS
     if (!activeSnap.empty) {
       for (const seasonDoc of activeSnap.docs) {
         const seasonId = seasonDoc.id;
         const seasonData = seasonDoc.data();
 
-        // Query all games in this season
-        const gamesRef = collection(db, 'games');
-        const gamesSnap = await getDocs(query(gamesRef, where('seasonId', '==', seasonId)));
+        if (seasonData.endDate?.toDate) {
+          previousEndDate = seasonData.endDate.toDate();
+        }
 
-        // Calculate player stats & leaderboard
-        const playerStatsMap: Record<string, { wins: number; losses: number; played: number; points: number }> = {};
+        // Fetch games for this season
+        const gamesSnap = await getDocs(
+          query(collection(db, 'games'), where('seasonId', '==', seasonId))
+        );
+        const seasonGames = gamesSnap.docs.map((d) => d.data() as GameDoc);
 
-        gamesSnap.forEach((g) => {
-          const game = g.data();
-          const participants: string[] = game.participants || [];
-          const winnerId: string = game.winnerId;
+        // Generate closure payload using shared utility
+        const closePayload = prepareCloseSeasonPayload(seasonGames, seasonData.pointsConfig);
 
-          participants.forEach((uid) => {
-            if (!playerStatsMap[uid]) {
-              playerStatsMap[uid] = { wins: 0, losses: 0, played: 0, points: 0 };
-            }
-            playerStatsMap[uid].played += 1;
-            if (uid === winnerId) {
-              playerStatsMap[uid].wins += 1;
-              playerStatsMap[uid].points += 3;
-            } else {
-              playerStatsMap[uid].losses += 1;
-            }
-          });
+        // Update Firestore
+        await updateDoc(doc(db, 'seasons', seasonId), closePayload);
+
+        closedSeasonsInfo.push({ 
+          id: seasonId, 
+          name: seasonData.name, 
+          winnerId: closePayload.winnerId 
         });
-
-        const leagueTable = Object.entries(playerStatsMap)
-          .map(([userId, stats]) => ({ userId, ...stats }))
-          .sort((a, b) => b.points - a.points || b.wins - a.wins);
-
-        const championId = leagueTable.length > 0 ? leagueTable[0].userId : null;
-
-        const standingsPayload = leagueTable.map((s, index) => ({
-          userId: s.userId,
-          position: index + 1,
-          points: s.points,
-          wins: s.wins,
-          losses: s.losses,
-          played: s.played,
-        }));
-
-        // Lock in standings and close the season
-        await updateDoc(doc(db, 'seasons', seasonId), {
-          status: 'closed',
-          winnerId: championId,
-          standings: standingsPayload,
-        });
-
-        closedSeasonsInfo.push({ id: seasonId, name: seasonData.name, winnerId: championId });
       }
     }
 
-    // --- STEP B: START A NEW 6-MONTH SEASON ---
-
-    const startDateJS = new Date();
-    const endDateJS = new Date();
-    endDateJS.setMonth(endDateJS.getMonth() + 6); // Add 6 months
-
-    // Determine H1 (Jan–Jun) or H2 (Jul–Dec)
-    const year = startDateJS.getFullYear();
-    const half = startDateJS.getMonth() < 6 ? 'H1' : 'H2';
-    const seasonName = `${year} ${half}`;
-
-    const newSeasonData = {
-      name: seasonName,
-      status: 'active',
-      startDate: Timestamp.fromDate(startDateJS),
-      endDate: Timestamp.fromDate(endDateJS),
-      createdAt: Timestamp.now(),
-    };
+    // STEP 2: CREATE NEW SEASON
+    const newSeasonData = previousEndDate 
+      ? createNextHalfYearSeason(previousEndDate)
+      : createSeason(new Date());
 
     const newSeasonRef = await addDoc(collection(db, 'seasons'), newSeasonData);
 
