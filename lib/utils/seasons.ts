@@ -9,8 +9,8 @@ export function calculateStandings(
   games: GameDoc[],
   pointsConfig?: Season['pointsConfig']
 ) {
-  const baseWinPoints = pointsConfig?.game?.winnerBase ?? 3;
-  const baseLosePoints = pointsConfig?.game?.loserBase ?? 2;
+  const baseWinPoints = pointsConfig?.game?.winnerBase ?? 2;
+  const baseLosePoints = pointsConfig?.game?.loserBase ?? 6;
 
   const playerStatsMap: Record<
     string,
@@ -98,8 +98,8 @@ export function createSeason(startDateInput: Date = new Date()): Omit<Season, 'i
     winnerId: null,
     pointsConfig: {
       game: {
-        winnerBase: 3,
-        loserBase: 2,
+        winnerBase: 2,
+        loserBase: 6,
         winnerPerExtra: 0,
         loserPerExtra: 0,
       },
