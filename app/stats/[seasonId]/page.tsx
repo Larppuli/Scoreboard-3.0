@@ -1,5 +1,6 @@
 // app/stats/[seasonId]/page.tsx
 'use client';
+import { Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
@@ -13,7 +14,7 @@ import { db } from '@/lib/firebase/client';
 import { Season, GameDoc, User, PlayerStats } from '@/app/types';
 import { 
   IconArrowLeft, IconTrophy, IconBallFootball, 
-  IconPlayerStop, IconClock, IconCalendar, IconChevronRight,
+  IconClock, IconCalendar, IconChevronRight,
   IconChartBar, IconCalendarStats, IconUsers, IconFlame
 } from '@tabler/icons-react';
 
@@ -25,6 +26,14 @@ function formatDate(timestamp: any): string {
   }) : 'N/A';
 }
 
+
+function deductDate(timestamp: any): string {
+  return timestamp?.toDate ? timestamp.toDate().toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }) : 'N/A';
+}
 // ---------------------------------------------------------------------------
 // LeagueTable
 // ---------------------------------------------------------------------------
@@ -489,47 +498,17 @@ export default function SeasonDetailPage() {
       a.losses - b.losses
     );
 
-  const handleEndSeason = async () => {
-    if (!season || season.status === 'closed') return;
-
-    const confirmClose = window.confirm(`Are you sure you want to end "${season.name}"? This will lock in the winner and final standings.`);
-    if (!confirmClose) return;
-
-    setClosing(true);
-    try {
-      const championId = leagueTable.length > 0 ? leagueTable[0].id : null;
-
-      const standingsPayload = leagueTable.map((s, index) => ({
-        userId: s.id,
-        position: index + 1,
-        points: s.points,
-        wins: s.wins,
-        losses: s.losses,
-        played: s.played,
-      }));
-
-      const seasonRef = doc(db, 'seasons', season.id);
-      await updateDoc(seasonRef, {
-        status: 'closed',
-        winnerId: championId,
-        standings: standingsPayload,
-      });
-
-      setSeason({
-        ...season,
-        status: 'closed',
-        winnerId: championId,
-        standings: standingsPayload,
-      });
-
-      notifications.show({ color: 'green', title: 'Success', message: 'Season ended and winner locked in!' });
-    } catch (err) {
-      console.error('Failed to close season', err);
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to close season.' });
-    } finally {
-      setClosing(false);
-    }
-  };
+  const formatEndDate = (timestamp: any): string => {
+    if (!timestamp?.toDate) return 'N/A';
+    const endDate = timestamp.toDate();
+    const adjustedMs = endDate.getTime() - 24 * 60 * 60 * 1000;
+    const adjustedDate = new Date(adjustedMs);
+    return adjustedDate.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  }
 
   if (loading) {
     return (
@@ -580,18 +559,7 @@ export default function SeasonDetailPage() {
             {isActive ? 'Active Season' : 'Closed'}
           </Badge>
 
-          {isActive && (
-            <Button 
-              color="red" 
-              size="xs" 
-              variant="light" 
-              leftSection={<IconPlayerStop size={14} />}
-              loading={closing}
-              onClick={handleEndSeason}
-            >
-              End Season
-            </Button>
-          )}
+
         </Group>
       </Group>
 
@@ -625,7 +593,7 @@ export default function SeasonDetailPage() {
               <Group gap={6} mt={2}>
                 <IconCalendar size={14} color="var(--mantine-color-dimmed)" />
                 <Text size="xs" c="dimmed" fw={500}>
-                  {formatDate(season.startDate)} – {formatDate(season.endDate)}
+                  {formatDate(season.startDate)} – {formatEndDate(season.endDate)}
                 </Text>
               </Group>
             </div>

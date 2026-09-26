@@ -1,9 +1,9 @@
-// app/games/new/page.tsx
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { 
   Container, Paper, Text, Button, Group, 
-  Autocomplete, MultiSelect, Stack, Loader, Center, Alert, Select, ThemeIcon, Box, Title 
+  Autocomplete, MultiSelect, Stack, Loader, Center, Alert, Select, ThemeIcon, Box, Title, Modal 
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
@@ -14,12 +14,15 @@ import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
 import { 
   IconBallFootball, IconMapPin, IconInfoCircle, 
-  IconTrophy, IconPlus 
+  IconTrophy, IconPlus, IconWorld 
 } from '@tabler/icons-react';
 import { FriendshipDoc, User, Season, GameDoc, GameLocation } from '@/app/types';
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
+import MapPicker from '@/app/components/MapPicker';
+
+
 
 export default function NewGamePage() {
   const router = useRouter();
@@ -31,6 +34,7 @@ export default function NewGamePage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
+  const [mapModalOpened, setMapModalOpened] = useState(false);
 
   const form = useForm({
     initialValues: {
@@ -53,7 +57,6 @@ export default function NewGamePage() {
     async function fetchInitialData() {
       if (!currentUser) return;
       try {
-        // 1. Fetch friendships involving current user
         const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
         const friendIds: string[] = [];
         
@@ -68,7 +71,6 @@ export default function NewGamePage() {
           }
         });
 
-        // 2. Fetch user details for accepted friends + include current user
         const usersSnapshot = await getDocs(collection(db, 'users'));
         const friendList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
@@ -79,7 +81,6 @@ export default function NewGamePage() {
         });
         setFriends(friendList);
 
-        // 3. Find active season
         const seasonsRef = collection(db, 'seasons');
         const q = query(seasonsRef, where('status', '==', 'active'));
         const seasonSnapshot = await getDocs(q);
@@ -92,7 +93,6 @@ export default function NewGamePage() {
         });
         setActiveSeason(foundSeason);
 
-        // 4. Fetch sports from 'sports' collection
         const sportsSnapshot = await getDocs(collection(db, 'sports'));
         const sportsList: string[] = [];
         sportsSnapshot.forEach((docSnap) => {
@@ -103,7 +103,6 @@ export default function NewGamePage() {
         });
         
         setSportOptions(sportsList);
-
       } catch (err) {
         console.error('Failed to load initial data', err);
         notifications.show({ color: 'red', title: 'Error', message: 'Failed to load initial form data.' });
@@ -142,21 +141,21 @@ export default function NewGamePage() {
     );
   };
 
-  const handleSubmit = form.onSubmit(async (values) => {
-    if (!currentUser) return;
+  const handleMapSelect = (lat: number, lng: number) => {
+    form.setFieldValue('location', { lat, lng });
+    form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+    setMapModalOpened(false);
+    notifications.show({ color: 'green', title: 'Success', message: 'Location pinned from map!' });
+  };
 
-    if (!activeSeason) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Cannot add a game without an active season.' });
-      return;
-    }
+  const handleSubmit = form.onSubmit(async (values) => {
+    if (!currentUser || !activeSeason) return;
 
     setSubmitting(true);
-
     try {
       const rawSport = values.sport.trim();
       const formattedSport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
 
-      // Check/Add sport to 'sports' collection if new
       const sportDocId = formattedSport.toLowerCase().replace(/\s+/g, '-');
       const sportDocRef = doc(db, 'sports', sportDocId);
       const sportSnap = await getDoc(sportDocRef);
@@ -168,10 +167,7 @@ export default function NewGamePage() {
         });
       }
 
-      // Save new game
       const gameRef = doc(collection(db, 'games'));
-
-      console.log('Saving new game with data:', values)
       const newGame: GameDoc = {
         sport: formattedSport,
         date: Timestamp.fromDate(new Date(values.date)),
@@ -184,7 +180,6 @@ export default function NewGamePage() {
       };
 
       await setDoc(gameRef, newGame);
-
       notifications.show({ color: 'green', title: 'Success', message: 'Game logged successfully!' });
       router.push('/dashboard');
     } catch (err) {
@@ -217,17 +212,9 @@ export default function NewGamePage() {
 
   return (
     <Container size={520} my={30} pb={80}>
-      {/* Main Card */}
-      <Paper 
-        radius="lg" 
-        p="xl" 
-        withBorder 
-        bg="var(--mantine-color-dark-8)" 
-        style={{ borderColor: 'var(--mantine-color-dark-5)' }}
-      >
+      <Paper radius="lg" p="xl" withBorder bg="var(--mantine-color-dark-8)" style={{ borderColor: 'var(--mantine-color-dark-5)' }}>
         <form onSubmit={handleSubmit}>
           <Stack gap="md">
-            {/* Header */}
             <Group gap="sm" mb={4}>
               <ThemeIcon color="blue" variant="light" size={40} radius="md">
                 <IconPlus size={22} />
@@ -238,25 +225,14 @@ export default function NewGamePage() {
               </div>
             </Group>
 
-            {/* Active Season Linkage Indicator */}
-            <Alert 
-              variant="light" 
-              color={activeSeason ? 'blue' : 'red'} 
-              icon={<IconInfoCircle size={18} />}
-              style={{ backgroundColor: activeSeason ? 'rgba(34, 139, 230, 0.08)' : undefined }}
-            >
+            <Alert variant="light" color={activeSeason ? 'blue' : 'red'} icon={<IconInfoCircle size={18} />}>
               {activeSeason ? (
-                <Text size="xs" fw={500}>
-                  Recording under active season: <b style={{ color: 'white' }}>{activeSeason.name}</b>
-                </Text>
+                <Text size="xs" fw={500}>Recording under active season: <b style={{ color: 'white' }}>{activeSeason.name}</b></Text>
               ) : (
-                <Text size="xs" c="red.4" fw={600}>
-                  No active season found. Please activate or seed a season first.
-                </Text>
+                <Text size="xs" c="red.4" fw={600}>No active season found.</Text>
               )}
             </Alert>
 
-            {/* Sport Selection */}
             <Autocomplete
               label="Sport"
               placeholder="Select or type a sport"
@@ -265,10 +241,8 @@ export default function NewGamePage() {
               data={sportOptions}
               leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
-              comboboxProps={{ transitionProps: { transition: 'scale-y', duration: 200 } }}
             />
 
-            {/* Date Selection */}
             <DateInput
               label="Game Date"
               placeholder="Pick date"
@@ -278,7 +252,6 @@ export default function NewGamePage() {
               {...form.getInputProps('date')}
             />
 
-            {/* Participants Selection */}
             <MultiSelect
               label="Participants"
               placeholder="Select players from your friends"
@@ -288,10 +261,8 @@ export default function NewGamePage() {
               searchable
               clearable
               {...form.getInputProps('participantIds')}
-              comboboxProps={{ transitionProps: { transition: 'scale-y', duration: 200 } }}
             />
 
-            {/* Winner Selection */}
             <Select
               label="Winner"
               placeholder="Select match winner"
@@ -301,43 +272,39 @@ export default function NewGamePage() {
               disabled={form.values.participantIds.length === 0}
               leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
-              comboboxProps={{ transitionProps: { transition: 'scale-y', duration: 200 } }}
             />
 
-            {/* GPS Location Box */}
-            <Box 
-              p="xs" 
-              px="sm"
-              mt={4}
-              style={{ 
-                borderRadius: 'var(--mantine-radius-md)',
-                backgroundColor: 'var(--mantine-color-dark-9)',
-                border: '1px solid var(--mantine-color-dark-6)'
-              }}
-            >
+            {/* GPS Location Box & Map Picker Trigger */}
+            <Box p="xs" px="sm" mt={4} style={{ borderRadius: 'var(--mantine-radius-md)', backgroundColor: 'var(--mantine-color-dark-9)', border: '1px solid var(--mantine-color-dark-6)' }}>
               <Group justify="space-between" align="center">
                 <Stack gap={2}>
-                  <Text size="10px" tt="uppercase" fw={700} c="dimmed">
-                    Match Coordinates
-                  </Text>
-                  <Text size="xs" fw={600} c="gray.3">
-                    {form.values.locationText}
-                  </Text>
+                  <Text size="10px" tt="uppercase" fw={700} c="dimmed">Match Coordinates</Text>
+                  <Text size="xs" fw={600} c="gray.3">{form.values.locationText}</Text>
                 </Stack>
-                <Button 
-                  variant="light" 
-                  color="blue"
-                  size="xs" 
-                  leftSection={<IconMapPin size={14} />}
-                  loading={gettingLocation}
-                  onClick={handleGetLocation}
-                >
-                  Acquire GPS
-                </Button>
+                <Group gap="xs">
+                  <Button 
+                    variant="light" 
+                    color="blue"
+                    size="xs" 
+                    leftSection={<IconMapPin size={14} />}
+                    loading={gettingLocation}
+                    onClick={handleGetLocation}
+                  >
+                    GPS
+                  </Button>
+                  <Button 
+                    variant="light" 
+                    color="cyan"
+                    size="xs" 
+                    leftSection={<IconWorld size={14} />}
+                    onClick={() => setMapModalOpened(true)}
+                  >
+                    Map
+                  </Button>
+                </Group>
               </Group>
             </Box>
 
-            {/* Submit Button */}
             <Button 
               type="submit" 
               fullWidth 
@@ -347,13 +314,29 @@ export default function NewGamePage() {
               loading={submitting}
               disabled={!activeSeason}
               leftSection={<IconBallFootball size={18} />}
-              style={{ fontWeight: 600 }}
             >
               Save Game
             </Button>
           </Stack>
         </form>
       </Paper>
+
+      {/* Map Selection Modal */}
+      <Modal 
+        opened={mapModalOpened} 
+        onClose={() => setMapModalOpened(false)} 
+        title="Click on map to select game location"
+        size="lg"
+        centered
+      >
+        <Box h={400} style={{ width: '100%' }}>
+          <MapPicker 
+            initialLat={form.values.location.lat !== 0 ? form.values.location.lat : 60.1699} 
+            initialLng={form.values.location.lng !== 0 ? form.values.location.lng : 24.9384} 
+            onSelectLocation={handleMapSelect} 
+          />
+        </Box>
+      </Modal>
     </Container>
   );
 }

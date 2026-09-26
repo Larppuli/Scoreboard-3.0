@@ -20,6 +20,17 @@ function formatDate(timestamp: Season['startDate']): string {
   }) : 'N/A';
 }
 
+  const formatEndDate = (timestamp: any): string => {
+    if (!timestamp?.toDate) return 'N/A';
+    const endDate = timestamp.toDate();
+    const adjustedMs = endDate.getTime() - 24 * 60 * 60 * 1000;
+    const adjustedDate = new Date(adjustedMs);
+    return adjustedDate.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+    });
+  }
+
 function getDaysLeft(endDateProp: Season['endDate']): number | null {
   if (!endDateProp?.toDate) return null;
   const endDate = endDateProp.toDate();
@@ -151,7 +162,7 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
           <Group gap={4} wrap="nowrap">
             <IconCalendar size={13} color="var(--mantine-color-dimmed)" />
             <Text size="xs" c="dimmed" fw={500}>
-              {formatDate(season.startDate)} – {formatDate(season.endDate)}
+              {formatDate(season.startDate)} – {formatEndDate(season.endDate)}
             </Text>
           </Group>
 

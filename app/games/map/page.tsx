@@ -1,4 +1,3 @@
-// app/games/map/page.tsx
 'use client';
 import { useEffect, useState } from 'react';
 import { Box, Loader, Center } from '@mantine/core';
@@ -28,8 +27,9 @@ export default function GamesMapPage() {
     import('leaflet').then((L) => {
       setCustomIcon(
         L.icon({
-          iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-          shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+          iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+          iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+          shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
           iconSize: [25, 41],
           iconAnchor: [12, 41],
           popupAnchor: [1, -34],
@@ -50,7 +50,7 @@ export default function GamesMapPage() {
         const uMap = new Map<string, string>();
         usersSnap.forEach((docSnap) => {
           const data = docSnap.data() as User;
-          uMap.set(docSnap.id, data.displayName || data.displayName || 'Unknown User');
+          uMap.set(docSnap.id, data.displayName || 'Unknown User');
         });
         setUserMap(uMap);
 
@@ -86,7 +86,7 @@ export default function GamesMapPage() {
     : [60.1699, 24.9384];
 
   return (
-    <Box style={{ width: '100%', height: 'calc(100vh - 70px)', position: 'relative', overflow: 'hidden' }}>
+    <Box style={{ width: '100%', height: 'calc(100vh - 70px)', position: 'relative', overflow: 'hidden', backgroundColor: '#1A1B1E' }}>
       <style jsx global>{`
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
           background-color: var(--mantine-color-dark-7) !important;
@@ -94,24 +94,22 @@ export default function GamesMapPage() {
           border: 1px solid var(--mantine-color-dark-4);
         }
         .leaflet-container {
-          background-color: var(--mantine-color-dark-9) !important;
+          background-color: #1A1B1E !important;
           z-index: 1 !important;
-        }
-        .carto-dark-tiles {
-          filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
         }
       `}</style>
 
       <MapContainer 
         center={defaultCenter} 
         zoom={11} 
-        style={{ width: '100%', height: '100%' }}
+        style={{ width: '100%', height: '100%', background: '#1A1B1E' }}
+        scrollWheelZoom={true}
+        zoomControl={true}
       >
         <TileLayer
-          attribution='&copy; <a href="https://carto.com/">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.stadiamaps.com/" target="_blank">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png"
           maxZoom={19}
-          className="carto-dark-tiles"
         />
         {validGames.map((game) => {
           const dateStr = game.date?.toDate ? game.date.toDate().toLocaleDateString() : 'N/A';

@@ -7,7 +7,6 @@ import { db } from '@/lib/firebase/client';
 import { Season } from '@/app/types';
 import { useRouter } from 'next/navigation';
 import { SeasonCard } from '@/app/components/SeasonCard';
-import { IconMapPin, IconChevronRight } from '@tabler/icons-react';
 
 export default function StatsPage() {
   const router = useRouter();
