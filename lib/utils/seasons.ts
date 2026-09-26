@@ -82,46 +82,51 @@ export function prepareCloseSeasonPayload(
 /**
  * Creates default data structure for a 6-month season (H1: Jan 1 - Jul 1, H2: Jul 1 - Jan 1).
  */
+/**
+ * Creates default data structure for a 6-month season:
+ * H1: Jan 1 00:00:00 - Jun 30 23:59:59
+ * H2: Jul 1 00:00:00 - Dec 31 23:59:59
+ */
 export function createSeason(referenceDate: Date = new Date()): Omit<Season, 'id'> {
   const ref = new Date(referenceDate);
-  let year = ref.getFullYear();
-  let month = ref.getMonth(); // 0 = Jan, 5 = Jun, 6 = Jul, 11 = Dec
+  let year = ref.getUTCFullYear();
+  let month = ref.getUTCMonth(); // 0 = Jan, 5 = Jun, 6 = Jul, 11 = Dec
 
   let half: 'H1' | 'H2';
-  let startDate: Date;
-  let endDate: Date;
+  let startMs: number;
+  let endMs: number;
 
   if (month < 6) {
-    if (month === 5 && ref.getDate() >= 30) {
-      // Triggered at end of June -> Create H2 for current year
+    if (month === 5 && ref.getUTCDate() >= 30) {
+      // Triggered on/after June 30 -> Create H2 for current year
       half = 'H2';
-      startDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
-      endDate = new Date(year + 1, 0, 1, 0, 0, 0); // Jan 1 (Next Year)
+      startMs = Date.UTC(year, 6, 1, 0, 0, 0);       // Jul 1, 00:00:00 UTC
+      endMs = Date.UTC(year, 11, 31, 23, 59, 59);    // Dec 31, 23:59:59 UTC
     } else {
       // Standard H1
       half = 'H1';
-      startDate = new Date(year, 0, 1, 0, 0, 0); // Jan 1
-      endDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
+      startMs = Date.UTC(year, 0, 1, 0, 0, 0);       // Jan 1, 00:00:00 UTC
+      endMs = Date.UTC(year, 5, 30, 23, 59, 59);     // Jun 30, 23:59:59 UTC
     }
   } else {
-    if (month === 11 && ref.getDate() >= 31) {
-      // Triggered at end of Dec -> Create H1 for NEXT year
+    if (month === 11 && ref.getUTCDate() >= 31) {
+      // Triggered on/after Dec 31 -> Create H1 for NEXT year
       half = 'H1';
       year += 1;
-      startDate = new Date(year, 0, 1, 0, 0, 0); // Jan 1
-      endDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
+      startMs = Date.UTC(year, 0, 1, 0, 0, 0);       // Jan 1, 00:00:00 UTC
+      endMs = Date.UTC(year, 5, 30, 23, 59, 59);     // Jun 30, 23:59:59 UTC
     } else {
       // Standard H2
       half = 'H2';
-      startDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
-      endDate = new Date(year + 1, 0, 1, 0, 0, 0); // Jan 1 (Next Year)
+      startMs = Date.UTC(year, 6, 1, 0, 0, 0);       // Jul 1, 00:00:00 UTC
+      endMs = Date.UTC(year, 11, 31, 23, 59, 59);    // Dec 31, 23:59:59 UTC
     }
   }
 
   return {
     name: `Season ${year} ${half}`,
-    startDate: Timestamp.fromDate(startDate),
-    endDate: Timestamp.fromDate(endDate),
+    startDate: Timestamp.fromMillis(startMs),
+    endDate: Timestamp.fromMillis(endMs),
     status: 'active',
     winnerId: null,
     pointsConfig: {
