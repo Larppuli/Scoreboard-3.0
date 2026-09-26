@@ -89,8 +89,10 @@ export async function GET(request: Request) {
     const endDateJS = new Date();
     endDateJS.setMonth(endDateJS.getMonth() + 6); // Add 6 months
 
-    // Format season name (e.g., "Season H2 2026" or "Season 2026-09")
-    const seasonName = `Season ${startDateJS.toLocaleString('default', { month: 'short' })} ${startDateJS.getFullYear()} - ${endDateJS.toLocaleString('default', { month: 'short' })} ${endDateJS.getFullYear()}`;
+    // Determine H1 (Jan–Jun) or H2 (Jul–Dec)
+    const year = startDateJS.getFullYear();
+    const half = startDateJS.getMonth() < 6 ? 'H1' : 'H2';
+    const seasonName = `${year} ${half}`;
 
     const newSeasonData = {
       name: seasonName,
