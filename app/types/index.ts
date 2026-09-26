@@ -2,7 +2,7 @@
 
 // lib/types.ts
 //
-// Central type definitions for the games/seasons/tournaments app.
+// Central type definitions for the games/seasons app.
 // These mirror the Firestore data model from the architecture doc.
 // Import shared enums/interfaces from here rather than redefining them
 // in individual components or Cloud Functions.
@@ -115,7 +115,7 @@ export interface GameDoc {
   sport: string;
   date: Timestamp;
   location: GameLocation;
-  participants: string[]; // userIds
+  participants: string[];
   winnerId: string;
   seasonId: string;
   createdBy: string;

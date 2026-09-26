@@ -60,9 +60,9 @@ export default function NewGamePage() {
         friendshipsSnapshot.forEach((docSnap) => {
           const data = docSnap.data() as FriendshipDoc;
           if (data.status === 'accepted') {
-            if (data.senderId === currentUser.uid) {
+            if (data.senderId === currentUser.id) {
               friendIds.push(data.receiverId);
-            } else if (data.receiverId === currentUser.uid) {
+            } else if (data.receiverId === currentUser.id) {
               friendIds.push(data.senderId);
             }
           }
@@ -73,7 +73,7 @@ export default function NewGamePage() {
         const friendList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
           const userData = docSnap.data() as any;
-          if (docSnap.id === currentUser.uid || friendIds.includes(docSnap.id)) {
+          if (docSnap.id === currentUser.id || friendIds.includes(docSnap.id)) {
             friendList.push({ id: docSnap.id, ...userData });
           }
         });
@@ -179,7 +179,7 @@ export default function NewGamePage() {
         participants: values.participantIds,
         winnerId: values.winnerId,
         seasonId: activeSeason.id,
-        createdBy: currentUser.uid,
+        createdBy: currentUser.id,
         createdAt: serverTimestamp() as Timestamp,
       };
 
@@ -205,20 +205,18 @@ export default function NewGamePage() {
 
   const friendOptions = friends.map((f) => ({
     value: f.id,
-    label: (f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
+    label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
   }));
 
   const participantWinnerOptions = friends
     .filter((f) => form.values.participantIds.includes(f.id))
     .map((f) => ({
       value: f.id,
-      label: (f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
+      label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
     }));
 
   return (
     <Container size={520} my={30} pb={80}>
-
-
       {/* Main Card */}
       <Paper 
         radius="lg" 

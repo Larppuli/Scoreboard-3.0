@@ -71,10 +71,10 @@ export default function DashboardLandingPage() {
         friendshipsSnap.forEach((docSnap) => {
           const data = docSnap.data() as FriendshipDoc;
           if (data.status === 'pending') {
-            if (data.receiverId === currentUser.uid) {
+            if (data.receiverId === currentUser.id) {
               const sender = userObjMap.get(data.senderId);
               received.push({ id: docSnap.id, ...data, senderUser: sender });
-            } else if (data.senderId === currentUser.uid) {
+            } else if (data.senderId === currentUser.id) {
               const receiver = userObjMap.get(data.receiverId);
               sent.push({ id: docSnap.id, ...data, receiverUser: receiver });
             }
@@ -104,7 +104,7 @@ export default function DashboardLandingPage() {
     );
   }
 
-  const currentUserName = userMap.get(currentUser?.uid || '') || 'Player';
+  const currentUserName = userMap.get(currentUser?.id || '') || 'Player';
   const totalRequestsCount = pendingReceived.length + pendingSent.length;
 
   return (
@@ -337,7 +337,7 @@ export default function DashboardLandingPage() {
               mt="md" 
               size="xs"
               color="blue"
-              onClick={() => router.push('/friends')}
+              onClick={() => router.push('/profile/friends')}
             >
               Find More Friends
             </Button>

@@ -44,7 +44,7 @@ export default function ProfilePage() {
         const requests: (Friendship & { senderUser?: User })[] = [];
         friendshipsSnapshot.forEach((docSnap) => {
           const data = docSnap.data() as FriendshipDoc;
-          if (data.receiverId === user.uid && data.status === 'pending') {
+          if (data.receiverId === user.id && data.status === 'pending') {
             requests.push({
               id: docSnap.id,
               ...data,
@@ -63,13 +63,13 @@ export default function ProfilePage() {
         seasonsSnapshot.forEach((docSnap) => {
           const seasonData = docSnap.data() as any;
           if (seasonData.status === 'closed') {
-            if (seasonData.winnerId === user.uid) {
+            if (seasonData.winnerId === user.id) {
               firstCount++;
             }
-            if (seasonData.secondPlaceId === user.uid) {
+            if (seasonData.secondPlaceId === user.id) {
               secondCount++;
             }
-            if (seasonData.thirdPlaceId === user.uid) {
+            if (seasonData.thirdPlaceId === user.id) {
               thirdCount++;
             }
           }
@@ -98,19 +98,6 @@ export default function ProfilePage() {
       notifications.show({ color: 'green', title: 'Success', message: 'Friend request accepted!' });
     } catch (err) {
       notifications.show({ color: 'red', title: 'Error', message: 'Failed to accept request' });
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleDeclineRequest = async (friendshipId: string) => {
-    setActionLoadingId(friendshipId);
-    try {
-      await deleteDoc(doc(db, 'friendships', friendshipId));
-      setPendingRequests((prev) => prev.filter((req) => req.id !== friendshipId));
-      notifications.show({ color: 'blue', title: 'Declined', message: 'Friend request declined' });
-    } catch (err) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to decline request' });
     } finally {
       setActionLoadingId(null);
     }
@@ -174,7 +161,6 @@ export default function ProfilePage() {
       >
         <Stack align="center" mb="lg">
           <Avatar 
-            src={user?.photoURL} 
             size={88} 
             radius="xl" 
             color="blue"
@@ -318,16 +304,6 @@ export default function ProfilePage() {
                           onClick={() => handleAcceptRequest(req.id)}
                         >
                           Accept
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          color="red"
-                          leftSection={<IconUserX size={12} />}
-                          loading={isLoading}
-                          onClick={() => handleDeclineRequest(req.id)}
-                        >
-                          Decline
                         </Button>
                       </Group>
                     </Table.Td>

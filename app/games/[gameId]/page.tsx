@@ -73,9 +73,9 @@ export default function EditGamePage() {
         friendshipsSnapshot.forEach((docSnap) => {
           const data = docSnap.data() as FriendshipDoc;
           if (data.status === 'accepted') {
-            if (data.senderId === currentUser.uid) {
+            if (data.senderId === currentUser.id) {
               friendIds.push(data.receiverId);
-            } else if (data.receiverId === currentUser.uid) {
+            } else if (data.receiverId === currentUser.id) {
               friendIds.push(data.senderId);
             }
           }
@@ -86,7 +86,7 @@ export default function EditGamePage() {
         const friendList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
           const userData = docSnap.data() as any;
-          if (docSnap.id === currentUser.uid || friendIds.includes(docSnap.id)) {
+          if (docSnap.id === currentUser.id || friendIds.includes(docSnap.id)) {
             friendList.push({ id: docSnap.id, ...userData });
           }
         });
@@ -216,14 +216,16 @@ export default function EditGamePage() {
 
   const friendOptions = friends.map((f) => ({
     value: f.id,
-    label: (f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
+    label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
   }));
+
+  console.log('Friend Options:', friendOptions);
 
   const participantWinnerOptions = friends
     .filter((f) => form.values.participantIds.includes(f.id))
     .map((f) => ({
       value: f.id,
-      label: (f.displayName || 'Unknown') + (f.id === currentUser?.uid ? ' (You)' : ''),
+      label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
     }));
 
   return (

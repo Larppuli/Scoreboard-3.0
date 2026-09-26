@@ -35,7 +35,7 @@ export default function FriendsPage() {
         const usersSnapshot = await getDocs(collection(db, 'users'));
         const userList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
-          if (docSnap.id !== currentUser.uid) {
+          if (docSnap.id !== currentUser.id) {
             userList.push({ id: docSnap.id, ...(docSnap.data() as any) });
           }
         });
@@ -46,7 +46,7 @@ export default function FriendsPage() {
         const friendshipList: Friendship[] = [];
         friendshipsSnapshot.forEach((docSnap) => {
           const data = docSnap.data() as FriendshipDoc;
-          if (data.senderId === currentUser.uid || data.receiverId === currentUser.uid) {
+          if (data.senderId === currentUser.id || data.receiverId === currentUser.id) {
             friendshipList.push({ id: docSnap.id, ...data });
           }
         });
@@ -70,8 +70,8 @@ export default function FriendsPage() {
     return users.map((targetUser) => {
       const friendship = friendships.find(
         (f) =>
-          (f.senderId === currentUser.uid && f.receiverId === targetUser.id) ||
-          (f.senderId === targetUser.id && f.receiverId === currentUser.uid)
+          (f.senderId === currentUser.id && f.receiverId === targetUser.id) ||
+          (f.senderId === targetUser.id && f.receiverId === currentUser.id)
       );
 
       if (!friendship) {
@@ -82,7 +82,7 @@ export default function FriendsPage() {
         return { ...targetUser, friendshipStatus: 'accepted', friendshipId: friendship.id };
       }
 
-      if (friendship.senderId === currentUser.uid) {
+      if (friendship.senderId === currentUser.id) {
         return { ...targetUser, friendshipStatus: 'pending_sent', friendshipId: friendship.id };
       } else {
         return { ...targetUser, friendshipStatus: 'pending_received', friendshipId: friendship.id };
@@ -103,7 +103,7 @@ export default function FriendsPage() {
     try {
       const friendshipRef = doc(collection(db, 'friendships'));
       const newFriendship: FriendshipDoc = {
-        senderId: currentUser.uid,
+        senderId: currentUser.id,
         receiverId: targetUserId,
         status: 'pending',
       };
@@ -131,19 +131,6 @@ export default function FriendsPage() {
       notifications.show({ color: 'green', title: 'Success', message: 'Friend request accepted!' });
     } catch (err) {
       notifications.show({ color: 'red', title: 'Error', message: 'Failed to accept request' });
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleRemoveFriendship = async (friendshipId: string) => {
-    setActionLoadingId(friendshipId);
-    try {
-      await deleteDoc(doc(db, 'friendships', friendshipId));
-      setFriendships((prev) => prev.filter((f) => f.id !== friendshipId));
-      notifications.show({ color: 'blue', title: 'Removed', message: 'Friendship or request removed' });
-    } catch (err) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to remove relationship' });
     } finally {
       setActionLoadingId(null);
     }
@@ -270,15 +257,6 @@ export default function FriendsPage() {
                             <Badge size="xs" variant="light" color="yellow" radius="sm" leftSection={<IconClock size={10} />}>
                               Request Sent
                             </Badge>
-                            <Button
-                              size="xs"
-                              variant="subtle"
-                              color="red"
-                              loading={isLoading}
-                              onClick={() => u.friendshipId && handleRemoveFriendship(u.friendshipId)}
-                            >
-                              Cancel
-                            </Button>
                           </Group>
                         )}
 
@@ -292,15 +270,6 @@ export default function FriendsPage() {
                             >
                               Accept
                             </Button>
-                            <Button
-                              size="xs"
-                              variant="subtle"
-                              color="red"
-                              loading={isLoading}
-                              onClick={() => u.friendshipId && handleRemoveFriendship(u.friendshipId)}
-                            >
-                              Decline
-                            </Button>
                           </Group>
                         )}
 
@@ -309,16 +278,6 @@ export default function FriendsPage() {
                             <Badge size="xs" variant="light" color="green" radius="sm" leftSection={<IconUserCheck size={10} />}>
                               Friends
                             </Badge>
-                            <Button
-                              size="xs"
-                              variant="subtle"
-                              color="gray"
-                              loading={isLoading}
-                              leftSection={<IconUserX size={12} />}
-                              onClick={() => u.friendshipId && handleRemoveFriendship(u.friendshipId)}
-                            >
-                              Remove
-                            </Button>
                           </Group>
                         )}
                       </Table.Td>
