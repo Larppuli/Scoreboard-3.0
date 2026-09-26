@@ -80,7 +80,7 @@ export function prepareCloseSeasonPayload(
 }
 
 /**
- * Creates default data structure for a 6-month season (H1: Jan 1 - Jun 30, H2: Jul 1 - Dec 31).
+ * Creates default data structure for a 6-month season (H1: Jan 1 - Jul 1, H2: Jul 1 - Jan 1).
  */
 export function createSeason(referenceDate: Date = new Date()): Omit<Season, 'id'> {
   const ref = new Date(referenceDate);
@@ -93,28 +93,28 @@ export function createSeason(referenceDate: Date = new Date()): Omit<Season, 'id
 
   if (month < 6) {
     if (month === 5 && ref.getDate() >= 30) {
-      // Running at end of June -> Create H2 for current year
+      // Triggered at end of June -> Create H2 for current year
       half = 'H2';
       startDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
-      endDate = new Date(year, 11, 31, 23, 59, 59); // Dec 31
+      endDate = new Date(year + 1, 0, 1, 0, 0, 0); // Jan 1 (Next Year)
     } else {
       // Standard H1
       half = 'H1';
       startDate = new Date(year, 0, 1, 0, 0, 0); // Jan 1
-      endDate = new Date(year, 5, 30, 23, 59, 59); // Jun 30
+      endDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
     }
   } else {
     if (month === 11 && ref.getDate() >= 31) {
-      // Running at end of Dec -> Create H1 for NEXT year
+      // Triggered at end of Dec -> Create H1 for NEXT year
       half = 'H1';
       year += 1;
       startDate = new Date(year, 0, 1, 0, 0, 0); // Jan 1
-      endDate = new Date(year, 5, 30, 23, 59, 59); // Jun 30
+      endDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
     } else {
       // Standard H2
       half = 'H2';
       startDate = new Date(year, 6, 1, 0, 0, 0); // Jul 1
-      endDate = new Date(year, 11, 31, 23, 59, 59); // Dec 31
+      endDate = new Date(year + 1, 0, 1, 0, 0, 0); // Jan 1 (Next Year)
     }
   }
 
@@ -136,10 +136,9 @@ export function createSeason(referenceDate: Date = new Date()): Omit<Season, 'id
 }
 
 /**
- * Creates the next half-year season based on the previous season's end date.
+ * Creates the next half-year season directly from the previous season's end date.
  */
 export function createNextHalfYearSeason(previousEndDate: Date): Omit<Season, 'id'> {
-  const nextStart = new Date(previousEndDate);
-  nextStart.setDate(nextStart.getDate() + 1);
-  return createSeason(nextStart);
+  // Since previousEndDate is already Jul 1 or Jan 1, pass directly
+  return createSeason(previousEndDate);
 }
