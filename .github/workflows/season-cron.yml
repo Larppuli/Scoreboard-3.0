@@ -1,10 +1,12 @@
-name: Monthly Season Check Cron
+name: Season Rollover Cron
 
 on:
   schedule:
-    # Runs at 00:00 UTC on the 1st day of every month
-    - cron: '0 0 1 * *'
-  workflow_dispatch: # Enables manual trigger from GitHub UI
+    # Runs at 20:59 UTC on June 30th (23:59 EEST in Finland)
+    - cron: '59 20 30 6 *'
+    # Runs at 21:59 UTC on December 31st (23:59 EET in Finland)
+    - cron: '59 21 31 12 *'
+  workflow_dispatch:
 
 jobs:
   trigger-cron:
