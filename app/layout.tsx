@@ -42,7 +42,6 @@ export default function RootLayout({
 
           <AuthProvider>
             {children}
-            <BottomNav />
           </AuthProvider>
         </MantineProvider>
       </body>
