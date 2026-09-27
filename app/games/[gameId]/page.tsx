@@ -14,7 +14,7 @@ import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
 import { 
   IconBallFootball, IconMapPin, IconArrowLeft, 
-  IconTrash, IconTrophy, IconEdit 
+  IconTrash, IconTrophy, IconEdit, IconLock
 } from '@tabler/icons-react';
 import { FriendshipDoc, User, GameDoc, GameLocation } from '@/app/types';
 
@@ -40,6 +40,7 @@ export default function EditGamePage() {
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [, setGameData] = useState<GameDoc | null>(null);
+  const [isSeasonClosed, setIsSeasonClosed] = useState(false);
 
   const form = useForm({
     initialValues: {
@@ -47,7 +48,7 @@ export default function EditGamePage() {
       date: new Date(),
       participantIds: [] as string[],
       winnerId: '',
-      location: { lat: 60.4518, lng: 22.2666 } as GameLocation, // Default fallback center (e.g., Turku)
+      location: { lat: 60.3922, lng: 25.0330 } as GameLocation,
       locationText: 'Not set',
     },
     validate: {
@@ -71,6 +72,19 @@ export default function EditGamePage() {
 
         const gData = gameSnap.data() as GameDoc;
         setGameData(gData);
+
+        // Check whether the season this game belongs to is closed
+        if ((gData as any).seasonId) {
+          try {
+            const seasonSnap = await getDoc(doc(db, 'seasons', (gData as any).seasonId));
+            if (seasonSnap.exists()) {
+              const seasonData = seasonSnap.data() as any;
+              setIsSeasonClosed(seasonData.status === 'closed');
+            }
+          } catch (seasonErr) {
+            console.error('Failed to check season status', seasonErr);
+          }
+        }
 
         const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
         const friendIds: string[] = [];
@@ -131,6 +145,7 @@ export default function EditGamePage() {
   }, [currentUser, authLoading, gameId]);
 
   const handleGetLocation = () => {
+    if (isSeasonClosed) return;
     if (!navigator.geolocation) {
       notifications.show({ color: 'red', title: 'Error', message: 'Geolocation is not supported.' });
       return;
@@ -155,6 +170,7 @@ export default function EditGamePage() {
   };
 
   const handleMapSelect = (lat: number, lng: number) => {
+    if (isSeasonClosed) return;
     form.setFieldValue('location', { lat, lng });
     form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
     setMapModalOpened(false);
@@ -163,6 +179,12 @@ export default function EditGamePage() {
 
   const handleSubmit = form.onSubmit(async (values) => {
     if (!currentUser || !gameId) return;
+
+    if (isSeasonClosed) {
+      notifications.show({ color: 'red', title: 'Season Closed', message: 'This game belongs to a closed season and cannot be edited.' });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -200,6 +222,12 @@ export default function EditGamePage() {
   });
 
   const handleDeleteGame = async () => {
+    if (isSeasonClosed) {
+      notifications.show({ color: 'red', title: 'Season Closed', message: 'This game belongs to a closed season and cannot be deleted.' });
+      setDeleteModalOpened(false);
+      return;
+    }
+
     setDeleting(true);
     try {
       await deleteDoc(doc(db, 'games', gameId));
@@ -252,6 +280,7 @@ export default function EditGamePage() {
           size="xs"
           leftSection={<IconTrash size={16} />}
           onClick={() => setDeleteModalOpened(true)}
+          disabled={isSeasonClosed}
         >
           Delete Game
         </Button>
@@ -278,6 +307,26 @@ export default function EditGamePage() {
               </Group>
             </Group>
 
+            {isSeasonClosed && (
+              <Box
+                p="sm"
+                style={{
+                  borderRadius: 'var(--mantine-radius-md)',
+                  backgroundColor: 'rgba(250, 82, 82, 0.08)',
+                  border: '1px solid var(--mantine-color-red-8)',
+                }}
+              >
+                <Group gap="xs" wrap="nowrap">
+                  <ThemeIcon color="red" variant="light" size={24} radius="xl">
+                    <IconLock size={14} />
+                  </ThemeIcon>
+                  <Text size="xs" c="red.4" fw={600}>
+                    This game belongs to a closed season and can no longer be edited or deleted.
+                  </Text>
+                </Group>
+              </Box>
+            )}
+
             <Autocomplete
               label="Sport"
               placeholder="Select or type a sport"
@@ -285,6 +334,7 @@ export default function EditGamePage() {
               size="sm"
               data={sportOptions}
               leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
+              disabled={isSeasonClosed}
               {...form.getInputProps('sport')}
             />
 
@@ -294,6 +344,7 @@ export default function EditGamePage() {
               required
               size="sm"
               maxDate={new Date()}
+              disabled={isSeasonClosed}
               {...form.getInputProps('date')}
             />
 
@@ -305,6 +356,7 @@ export default function EditGamePage() {
               data={friendOptions}
               searchable
               clearable
+              disabled={isSeasonClosed}
               {...form.getInputProps('participantIds')}
             />
 
@@ -314,7 +366,7 @@ export default function EditGamePage() {
               required
               size="sm"
               data={participantWinnerOptions}
-              disabled={form.values.participantIds.length === 0}
+              disabled={isSeasonClosed || form.values.participantIds.length === 0}
               leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
             />
@@ -346,6 +398,7 @@ export default function EditGamePage() {
                     leftSection={<IconMapPin size={14} />}
                     loading={gettingLocation}
                     onClick={handleGetLocation}
+                    disabled={isSeasonClosed}
                   >
                     GPS
                   </Button>
@@ -355,6 +408,7 @@ export default function EditGamePage() {
                     size="xs" 
                     leftSection={<IconMapPin size={14} />}
                     onClick={() => setMapModalOpened(true)}
+                    disabled={isSeasonClosed}
                   >
                     Pick on Map
                   </Button>
@@ -369,6 +423,7 @@ export default function EditGamePage() {
               size="md" 
               radius="md"
               loading={submitting}
+              disabled={isSeasonClosed}
               leftSection={<IconBallFootball size={18} />}
               style={{ fontWeight: 600 }}
             >
