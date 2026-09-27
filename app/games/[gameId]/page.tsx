@@ -1,10 +1,10 @@
-// app/games/[gameId]/page.tsx
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { 
   Container, Paper, Text, Button, Group, 
-  Autocomplete, MultiSelect, Stack, Loader, Center, Select, Badge, Modal, ThemeIcon, Box, Title 
+  Autocomplete, MultiSelect, Stack, Loader, Center, Select, Modal, ThemeIcon, Box, Title 
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
@@ -18,6 +18,12 @@ import {
 } from '@tabler/icons-react';
 import { FriendshipDoc, User, GameDoc, GameLocation } from '@/app/types';
 
+// Dynamically import your MapPicker component to prevent SSR window reference issues in Next.js
+const MapPicker = dynamic(() => import('@/app/components/MapPicker'), { 
+  ssr: false,
+  loading: () => <Center h={350}><Loader size="md" /></Center>
+});
+
 export default function EditGamePage() {
   const params = useParams();
   const router = useRouter();
@@ -29,6 +35,7 @@ export default function EditGamePage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
+  const [mapModalOpened, setMapModalOpened] = useState(false);
   
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -40,7 +47,7 @@ export default function EditGamePage() {
       date: new Date(),
       participantIds: [] as string[],
       winnerId: '',
-      location: { lat: 0, lng: 0 } as GameLocation,
+      location: { lat: 60.4518, lng: 22.2666 } as GameLocation, // Default fallback center (e.g., Turku)
       locationText: 'Not set',
     },
     validate: {
@@ -55,7 +62,6 @@ export default function EditGamePage() {
     async function fetchGameAndInitialData() {
       if (!currentUser || !gameId) return;
       try {
-        // 1. Fetch the specific game document
         const gameSnap = await getDoc(doc(db, 'games', gameId));
         if (!gameSnap.exists()) {
           notifications.show({ color: 'red', title: 'Error', message: 'Game not found.' });
@@ -66,7 +72,6 @@ export default function EditGamePage() {
         const gData = gameSnap.data() as GameDoc;
         setGameData(gData);
 
-        // 2. Fetch friendships
         const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
         const friendIds: string[] = [];
         
@@ -81,7 +86,6 @@ export default function EditGamePage() {
           }
         });
 
-        // 3. Fetch users
         const usersSnapshot = await getDocs(collection(db, 'users'));
         const friendList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
@@ -92,7 +96,6 @@ export default function EditGamePage() {
         });
         setFriends(friendList);
 
-        // 4. Fetch sports
         const sportsSnapshot = await getDocs(collection(db, 'sports'));
         const sportsList: string[] = [];
         sportsSnapshot.forEach((docSnap) => {
@@ -101,10 +104,9 @@ export default function EditGamePage() {
         });
         setSportOptions(sportsList);
 
-        // 5. Populate form values
         const gameDate = gData.date?.toDate ? gData.date.toDate() : new Date();
-        const lat = gData.location?.lat || 0;
-        const lng = gData.location?.lng || 0;
+        const lat = gData.location?.lat || 60.4518;
+        const lng = gData.location?.lng || 22.2666;
 
         form.setValues({
           sport: gData.sport || '',
@@ -112,7 +114,7 @@ export default function EditGamePage() {
           participantIds: gData.participants || [],
           winnerId: gData.winnerId || '',
           location: { lat, lng },
-          locationText: lat !== 0 || lng !== 0 ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'Not set',
+          locationText: gData.location ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'Not set',
         });
 
       } catch (err) {
@@ -142,7 +144,7 @@ export default function EditGamePage() {
         form.setFieldValue('location', { lat, lng });
         form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         setGettingLocation(false);
-        notifications.show({ color: 'green', title: 'Success', message: 'Location acquired!' });
+        notifications.show({ color: 'green', title: 'Success', message: 'Location acquired via GPS!' });
       },
       () => {
         setGettingLocation(false);
@@ -150,6 +152,13 @@ export default function EditGamePage() {
       },
       { enableHighAccuracy: true }
     );
+  };
+
+  const handleMapSelect = (lat: number, lng: number) => {
+    form.setFieldValue('location', { lat, lng });
+    form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+    setMapModalOpened(false);
+    notifications.show({ color: 'green', title: 'Success', message: 'Location selected from map!' });
   };
 
   const handleSubmit = form.onSubmit(async (values) => {
@@ -160,7 +169,6 @@ export default function EditGamePage() {
       const rawSport = values.sport.trim();
       const formattedSport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
 
-      // Check/Add sport to collection if new
       const sportDocId = formattedSport.toLowerCase().replace(/\s+/g, '-');
       const sportDocRef = doc(db, 'sports', sportDocId);
       const sportSnap = await getDoc(sportDocRef);
@@ -219,8 +227,6 @@ export default function EditGamePage() {
     label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
   }));
 
-  console.log('Friend Options:', friendOptions);
-
   const participantWinnerOptions = friends
     .filter((f) => form.values.participantIds.includes(f.id))
     .map((f) => ({
@@ -230,7 +236,6 @@ export default function EditGamePage() {
 
   return (
     <Container size={520} my={30} pb={80}>
-      {/* Top Action Bar */}
       <Group justify="space-between" mb="lg">
         <Button 
           variant="subtle" 
@@ -252,7 +257,6 @@ export default function EditGamePage() {
         </Button>
       </Group>
 
-      {/* Main Card */}
       <Paper 
         radius="lg" 
         p="xl" 
@@ -262,7 +266,6 @@ export default function EditGamePage() {
       >
         <form onSubmit={handleSubmit}>
           <Stack gap="md">
-            {/* Header */}
             <Group justify="space-between" align="center" mb={4}>
               <Group gap="sm">
                 <ThemeIcon color="blue" variant="light" size={40} radius="md">
@@ -270,15 +273,11 @@ export default function EditGamePage() {
                 </ThemeIcon>
                 <div>
                   <Title order={3} c="white" fw={800}>Edit Match</Title>
-                  <Text size="xs" c="dimmed">Update details, players, or GPS location</Text>
+                  <Text size="xs" c="dimmed">Update details, players, or location</Text>
                 </div>
               </Group>
-              <Badge color="gray" variant="light" size="sm" radius="sm">
-                ID: {gameId}
-              </Badge>
             </Group>
 
-            {/* Sport Selection */}
             <Autocomplete
               label="Sport"
               placeholder="Select or type a sport"
@@ -289,7 +288,6 @@ export default function EditGamePage() {
               {...form.getInputProps('sport')}
             />
 
-            {/* Date Input */}
             <DateInput
               label="Game Date"
               placeholder="Pick date"
@@ -299,7 +297,6 @@ export default function EditGamePage() {
               {...form.getInputProps('date')}
             />
 
-            {/* Participants */}
             <MultiSelect
               label="Participants"
               placeholder="Select players from your friends"
@@ -311,7 +308,6 @@ export default function EditGamePage() {
               {...form.getInputProps('participantIds')}
             />
 
-            {/* Winner Selection */}
             <Select
               label="Winner"
               placeholder="Select match winner"
@@ -323,7 +319,6 @@ export default function EditGamePage() {
               {...form.getInputProps('winnerId')}
             />
 
-            {/* Location Inset Box */}
             <Box 
               p="xs" 
               px="sm"
@@ -343,20 +338,30 @@ export default function EditGamePage() {
                     {form.values.locationText}
                   </Text>
                 </Stack>
-                <Button 
-                  variant="light" 
-                  color="blue"
-                  size="xs" 
-                  leftSection={<IconMapPin size={14} />}
-                  loading={gettingLocation}
-                  onClick={handleGetLocation}
-                >
-                  Acquire GPS
-                </Button>
+                <Group gap="xs">
+                  <Button 
+                    variant="light" 
+                    color="blue"
+                    size="xs" 
+                    leftSection={<IconMapPin size={14} />}
+                    loading={gettingLocation}
+                    onClick={handleGetLocation}
+                  >
+                    GPS
+                  </Button>
+                  <Button 
+                    variant="light" 
+                    color="cyan"
+                    size="xs" 
+                    leftSection={<IconMapPin size={14} />}
+                    onClick={() => setMapModalOpened(true)}
+                  >
+                    Pick on Map
+                  </Button>
+                </Group>
               </Group>
             </Box>
 
-            {/* Submit Button */}
             <Button 
               type="submit" 
               fullWidth 
@@ -373,7 +378,26 @@ export default function EditGamePage() {
         </form>
       </Paper>
 
-      {/* Delete Confirmation Modal */}
+      {/* Map Picker Modal wrapping your existing MapPicker component */}
+      <Modal
+        opened={mapModalOpened}
+        onClose={() => setMapModalOpened(false)}
+        title={<Text fw={700} c="white">Pick Location on Map</Text>}
+        size="lg"
+        centered
+        styles={{
+          content: { backgroundColor: 'var(--mantine-color-dark-8)', border: '1px solid var(--mantine-color-dark-5)' },
+          header: { backgroundColor: 'var(--mantine-color-dark-8)' },
+          body: { height: '400px' }
+        }}
+      >
+        <MapPicker 
+          initialLat={form.values.location.lat !== 0 ? form.values.location.lat : 60.4518} 
+          initialLng={form.values.location.lng !== 0 ? form.values.location.lng : 22.2666} 
+          onSelectLocation={handleMapSelect} 
+        />
+      </Modal>
+
       <Modal
         opened={deleteModalOpened}
         onClose={() => setDeleteModalOpened(false)}
