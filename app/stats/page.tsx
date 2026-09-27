@@ -1,17 +1,123 @@
-// app/stats/page.tsx
 'use client';
-import { useEffect, useState } from 'react';
-import { Container, Title, Text, Stack, Group, Loader, Center, SimpleGrid, UnstyledButton } from '@mantine/core';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Container,
+  Title,
+  Text,
+  Stack,
+  Group,
+  Loader,
+  Center,
+  SimpleGrid,
+  Tabs,
+  Paper,
+  Avatar,
+  ThemeIcon,
+  Indicator,
+} from '@mantine/core';
+import { collection, getDocs, query, orderBy, doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { Season } from '@/app/types';
+import { Season, PodiumRow } from '@/app/types';
 import { useRouter } from 'next/navigation';
 import { SeasonCard } from '@/app/components/SeasonCard';
+import { IconTrophy, IconLaurelWreath2, IconLaurelWreath3 } from '@tabler/icons-react';
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function MedalStat({
+  icon,
+  count,
+  color,
+}: {
+  icon: React.ReactNode;
+  count: number;
+  color: string;
+}) {
+  return (
+    <Indicator
+      label={count}
+      size={18}
+      color={color}
+      disabled={count === 0}
+      offset={4}
+      position="bottom-end"
+    >
+      <ThemeIcon
+        size="lg"
+        radius="sm"
+        variant={count > 0 ? 'light' : 'default'}
+        color={color}
+        style={{ opacity: count > 0 ? 1 : 0.35 }}
+      >
+        {icon}
+      </ThemeIcon>
+    </Indicator>
+  );
+}
+
+function PlayerPodiumRow({ row, rank }: { row: PodiumRow; rank: number }) {
+  const isLeader = rank === 1 && row.gold > 0;
+
+  return (
+    <Paper
+      withBorder
+      radius="lg"
+      p="md"
+      bg="dark.7"
+      style={{
+        borderColor: isLeader ? 'var(--mantine-color-yellow-6)' : undefined,
+        borderWidth: isLeader ? 1.5 : 1,
+      }}
+    >
+      <Group justify="space-between" wrap="nowrap">
+        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Text c="dimmed" fw={700} fz="sm" w={20} ta="center">
+            {rank}
+          </Text>
+          <Avatar size={40} radius="xl" color="dark" style={{ fontWeight: 700, fontSize: 13 }}>
+            {getInitials(row.name)}
+          </Avatar>
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text fw={600} c="white" truncate>
+              {row.name}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {row.total} podium finish{row.total !== 1 ? 'es' : ''}
+            </Text>
+          </Stack>
+        </Group>
+
+        <Group gap="md" wrap="nowrap">
+          <MedalStat 
+            icon={<IconTrophy size={20} color="var(--mantine-color-yellow-4)" />} 
+            count={row.gold} 
+            color="yellow" 
+          />
+          <MedalStat 
+            icon={<IconLaurelWreath2 size={20} color="var(--mantine-color-gray-4)" />} 
+            count={row.silver} 
+            color="gray" 
+          />
+          <MedalStat 
+            icon={<IconLaurelWreath3 size={20} color="var(--mantine-color-orange-4)" />} 
+            count={row.bronze} 
+            color="orange" 
+          />
+        </Group>
+      </Group>
+    </Paper>
+  );
+}
 
 export default function StatsPage() {
   const router = useRouter();
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userNames, setUserNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function fetchSeasons() {
@@ -26,6 +132,26 @@ export default function StatsPage() {
         });
 
         setSeasons(fetchedSeasons);
+
+        const uniqueUserIds = new Set<string>();
+        fetchedSeasons.forEach((s) => {
+          (s.standings ?? []).forEach((entry: any) => uniqueUserIds.add(entry.userId));
+        });
+
+        const nameEntries = await Promise.all(
+          Array.from(uniqueUserIds).map(async (uid) => {
+            try {
+              const userSnap = await getDoc(doc(db, 'users', uid));
+              const data = userSnap.data() as any;
+              const name = data?.displayName || data?.name || data?.email || uid;
+              return [uid, name] as const;
+            } catch {
+              return [uid, uid] as const;
+            }
+          })
+        );
+
+        setUserNames(Object.fromEntries(nameEntries));
       } catch (err) {
         console.error('Failed to load seasons', err);
       } finally {
@@ -36,6 +162,37 @@ export default function StatsPage() {
     fetchSeasons();
   }, []);
 
+  const activeSeasons = seasons.filter((s) => s.status === 'active');
+  const closedSeasons = seasons.filter((s) => s.status !== 'active');
+
+  const podiumRows: PodiumRow[] = useMemo(() => {
+    const tally = new Map<string, { gold: number; silver: number; bronze: number }>();
+
+    closedSeasons.forEach((season) => {
+      (season.standings ?? []).forEach((entry: any) => {
+        if (entry.position !== 1 && entry.position !== 2 && entry.position !== 3) return;
+
+        const current = tally.get(entry.userId) ?? { gold: 0, silver: 0, bronze: 0 };
+        if (entry.position === 1) current.gold += 1;
+        else if (entry.position === 2) current.silver += 1;
+        else if (entry.position === 3) current.bronze += 1;
+
+        tally.set(entry.userId, current);
+      });
+    });
+
+    const rows: PodiumRow[] = Array.from(tally.entries()).map(([userId, counts]) => ({
+      userId,
+      name: userNames[userId] ?? userId,
+      ...counts,
+      total: counts.gold + counts.silver + counts.bronze,
+    }));
+
+    rows.sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze);
+
+    return rows;
+  }, [closedSeasons, userNames]);
+
   if (loading) {
     return (
       <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
@@ -43,9 +200,6 @@ export default function StatsPage() {
       </Center>
     );
   }
-
-  const activeSeasons = seasons.filter((s) => s.status === 'active');
-  const closedSeasons = seasons.filter((s) => s.status !== 'active');
 
   return (
     <Container size="lg" my={30} pb={80}>
@@ -58,48 +212,74 @@ export default function StatsPage() {
         </div>
       </Group>
 
+      <Tabs defaultValue="seasons" mt="xl">
+        <Tabs.List>
+          <Tabs.Tab value="seasons">Seasons</Tabs.Tab>
+          <Tabs.Tab value="podium">Podium Statistics</Tabs.Tab>
+        </Tabs.List>
 
-      {seasons.length === 0 ? (
-        <Text c="dimmed" ta="center" py={60}>
-          No seasons found in the database.
-        </Text>
-      ) : (
-        <Stack gap="xl" mt="xl">
-          {activeSeasons.length > 0 && (
-            <Stack gap="md">
-              <Text size="xs" fw={700} c="blue.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
-                Active Seasons
-              </Text>
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                {activeSeasons.map((season) => (
-                  <SeasonCard
-                    key={season.id}
-                    season={season}
-                    onClick={() => router.push(`/stats/${season.id}`)}
-                  />
-                ))}
-              </SimpleGrid>
+        <Tabs.Panel value="seasons" pt="xl">
+          {seasons.length === 0 ? (
+            <Text c="dimmed" ta="center" py={60}>
+              No seasons found in the database.
+            </Text>
+          ) : (
+            <Stack gap="xl">
+              {activeSeasons.length > 0 && (
+                <Stack gap="md">
+                  <Text size="xs" fw={700} c="blue.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                    Active Seasons
+                  </Text>
+                  <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                    {activeSeasons.map((season) => (
+                      <SeasonCard
+                        key={season.id}
+                        season={season}
+                        onClick={() => router.push(`/stats/${season.id}`)}
+                      />
+                    ))}
+                  </SimpleGrid>
+                </Stack>
+              )}
+
+              {closedSeasons.length > 0 && (
+                <Stack gap="md">
+                  <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                    Closed Seasons
+                  </Text>
+                  <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                    {closedSeasons.map((season) => (
+                      <SeasonCard
+                        key={season.id}
+                        season={season}
+                        onClick={() => router.push(`/stats/${season.id}`)}
+                      />
+                    ))}
+                  </SimpleGrid>
+                </Stack>
+              )}
             </Stack>
           )}
+        </Tabs.Panel>
 
-          {closedSeasons.length > 0 && (
-            <Stack gap="md">
-              <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
-                Closed Seasons
-              </Text>
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                {closedSeasons.map((season) => (
-                  <SeasonCard
-                    key={season.id}
-                    season={season}
-                    onClick={() => router.push(`/stats/${season.id}`)}
-                  />
-                ))}
-              </SimpleGrid>
+        <Tabs.Panel value="podium" pt="xl">
+          {closedSeasons.length === 0 ? (
+            <Text c="dimmed" ta="center" py={60}>
+              No closed seasons to compute podium statistics from.
+            </Text>
+          ) : podiumRows.length === 0 ? (
+            <Text c="dimmed" ta="center" py={60}>
+              No podium finishes found in closed seasons.
+            </Text>
+          ) : (
+            <Stack gap="sm">
+              {podiumRows.map((row, index) => (
+                <PlayerPodiumRow key={row.userId} row={row} rank={index + 1} />
+              ))}
             </Stack>
           )}
-        </Stack>
-      )}
+        </Tabs.Panel>
+      </Tabs>
     </Container>
   );
 }
