@@ -331,8 +331,8 @@ export default function NewGamePage() {
       >
         <Box h={400} style={{ width: '100%' }}>
           <MapPicker 
-            initialLat={form.values.location.lat !== 0 ? form.values.location.lat : 60.1699} 
-            initialLng={form.values.location.lng !== 0 ? form.values.location.lng : 24.9384} 
+            initialLat={form.values.location.lat !== 0 ? form.values.location.lat : 60.3922} 
+            initialLng={form.values.location.lng !== 0 ? form.values.location.lng : 25.0330} 
             onSelectLocation={handleMapSelect} 
           />
         </Box>
