@@ -1,9 +1,0 @@
-{
-  "name": "Poikainscore",
-  "short_name": "Scoreboard",
-  "start_url": "/",
-  "scope": "/",
-  "display": "standalone",
-  "background_color": "#1a1b1e",
-  "theme_color": "#1a1b1e"
-}
