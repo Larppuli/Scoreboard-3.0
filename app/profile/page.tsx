@@ -63,14 +63,22 @@ export default function ProfilePage() {
         seasonsSnapshot.forEach((docSnap) => {
           const seasonData = docSnap.data() as any;
           if (seasonData.status === 'closed') {
+            // 1. Check for 1st place using winnerId
             if (seasonData.winnerId === user.id) {
               firstCount++;
             }
-            if (seasonData.secondPlaceId === user.id) {
-              secondCount++;
-            }
-            if (seasonData.thirdPlaceId === user.id) {
-              thirdCount++;
+
+            // 2. Check standings array for 2nd and 3rd place positions
+            if (Array.isArray(seasonData.standings)) {
+              seasonData.standings.forEach((standing: any) => {
+                if (standing.userId === user.id) {
+                  if (standing.position === 2) {
+                    secondCount++;
+                  } else if (standing.position === 3) {
+                    thirdCount++;
+                  }
+                }
+              });
             }
           }
         });
@@ -257,6 +265,19 @@ export default function ProfilePage() {
           >
             Log Out
           </Button>
+          {user?.isAdmin && (
+            <Button
+              variant="light"
+              color="teal"
+              size="md"
+              radius="md"
+              leftSection={<IconUser size={18} />}
+              onClick={() => router.push('/admin')}
+              style={{ fontWeight: 600 }}
+            >
+              Admin Panel
+            </Button>
+          )}
         </Stack>
       </Paper>
 
