@@ -99,6 +99,15 @@ export interface SeasonCardProps {
   onClick: () => void;
 }
 
+export type PodiumRow = {
+  userId: string;
+  name: string;
+  gold: number;
+  silver: number;
+  bronze: number;
+  total: number;
+};
+
 /** Doc id in the `standings` subcollection is the userId. */
 export type SeasonStanding = WithId<SeasonStandingDoc>;
 
