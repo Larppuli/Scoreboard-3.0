@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { 
   Container, Paper, Text, Button, Group, 
@@ -14,15 +14,13 @@ import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
 import { 
   IconBallFootball, IconMapPin, IconInfoCircle, 
-  IconTrophy, IconPlus, IconWorld 
+  IconTrophy, IconPlus, IconWorld, IconLock 
 } from '@tabler/icons-react';
 import { FriendshipDoc, User, Season, GameDoc, GameLocation } from '@/app/types';
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
 import MapPicker from '@/app/components/MapPicker';
-
-
 
 export default function NewGamePage() {
   const router = useRouter();
@@ -35,6 +33,7 @@ export default function NewGamePage() {
   const [submitting, setSubmitting] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [mapModalOpened, setMapModalOpened] = useState(false);
+  const [userPermissions, setUserPermissions] = useState({ canEdit: false, isAdmin: false });
 
   const form = useForm({
     initialValues: {
@@ -57,6 +56,17 @@ export default function NewGamePage() {
     async function fetchInitialData() {
       if (!currentUser) return;
       try {
+        // Fetch current user document to verify permissions
+        const userDocRef = doc(db, 'users', currentUser.id);
+        const userSnap = await getDoc(userDocRef);
+        if (userSnap.exists()) {
+          const uData = userSnap.data();
+          setUserPermissions({
+            canEdit: uData.permissions?.canEdit ?? false,
+            isAdmin: uData.isAdmin ?? false,
+          });
+        }
+
         const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
         const friendIds: string[] = [];
         
@@ -116,7 +126,11 @@ export default function NewGamePage() {
     }
   }, [currentUser, authLoading]);
 
+  // Determine if editing is blocked
+  const cannotEdit = !userPermissions.canEdit && !userPermissions.isAdmin;
+
   const handleGetLocation = () => {
+    if (cannotEdit) return;
     if (!navigator.geolocation) {
       notifications.show({ color: 'red', title: 'Error', message: 'Geolocation is not supported by your browser.' });
       return;
@@ -142,6 +156,7 @@ export default function NewGamePage() {
   };
 
   const handleMapSelect = (lat: number, lng: number) => {
+    if (cannotEdit) return;
     form.setFieldValue('location', { lat, lng });
     form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
     setMapModalOpened(false);
@@ -150,6 +165,11 @@ export default function NewGamePage() {
 
   const handleSubmit = form.onSubmit(async (values) => {
     if (!currentUser || !activeSeason) return;
+
+    if (cannotEdit) {
+      notifications.show({ color: 'red', title: 'Access Denied', message: 'You do not have the required permissions to add games.' });
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -225,6 +245,26 @@ export default function NewGamePage() {
               </div>
             </Group>
 
+            {cannotEdit && (
+              <Box
+                p="sm"
+                style={{
+                  borderRadius: 'var(--mantine-radius-md)',
+                  backgroundColor: 'rgba(250, 82, 82, 0.08)',
+                  border: '1px solid var(--mantine-color-red-8)',
+                }}
+              >
+                <Group gap="xs" wrap="nowrap">
+                  <ThemeIcon color="red" variant="light" size={24} radius="xl">
+                    <IconLock size={14} />
+                  </ThemeIcon>
+                  <Text size="xs" c="red.4" fw={600}>
+                    You do not have the required permissions to add new games.
+                  </Text>
+                </Group>
+              </Box>
+            )}
+
             <Alert variant="light" color={activeSeason ? 'blue' : 'red'} icon={<IconInfoCircle size={18} />}>
               {activeSeason ? (
                 <Text size="xs" fw={500}>Recording under active season: <b style={{ color: 'white' }}>{activeSeason.name}</b></Text>
@@ -239,6 +279,7 @@ export default function NewGamePage() {
               required
               size="sm"
               data={sportOptions}
+              disabled={cannotEdit}
               leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
             />
@@ -249,6 +290,7 @@ export default function NewGamePage() {
               required
               size="sm"
               maxDate={new Date()}
+              disabled={cannotEdit}
               {...form.getInputProps('date')}
             />
 
@@ -260,6 +302,7 @@ export default function NewGamePage() {
               data={friendOptions}
               searchable
               clearable
+              disabled={cannotEdit}
               {...form.getInputProps('participantIds')}
             />
 
@@ -269,7 +312,7 @@ export default function NewGamePage() {
               required
               size="sm"
               data={participantWinnerOptions}
-              disabled={form.values.participantIds.length === 0}
+              disabled={cannotEdit || form.values.participantIds.length === 0}
               leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
             />
@@ -289,6 +332,7 @@ export default function NewGamePage() {
                     leftSection={<IconMapPin size={14} />}
                     loading={gettingLocation}
                     onClick={handleGetLocation}
+                    disabled={cannotEdit}
                   >
                     GPS
                   </Button>
@@ -298,6 +342,7 @@ export default function NewGamePage() {
                     size="xs" 
                     leftSection={<IconWorld size={14} />}
                     onClick={() => setMapModalOpened(true)}
+                    disabled={cannotEdit}
                   >
                     Map
                   </Button>
@@ -312,7 +357,7 @@ export default function NewGamePage() {
               size="md" 
               radius="md"
               loading={submitting}
-              disabled={!activeSeason}
+              disabled={!activeSeason || cannotEdit}
               leftSection={<IconBallFootball size={18} />}
             >
               Save Game
