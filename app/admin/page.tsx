@@ -11,7 +11,7 @@ import {
   Paper,
   Table,
   Avatar,
-  Switch,
+  Switch, 
   Card,
   ThemeIcon,
 } from '@mantine/core';
@@ -19,24 +19,12 @@ import { collection, getDocs, doc, updateDoc, getDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
 import { IconShieldLock, IconUserShield } from '@tabler/icons-react';
-
-interface UserRecord {
-  id: string;
-  createdAt: any;
-  displayName?: string;
-  email: string;
-  isAdmin: boolean;
-  permissions: {
-    canDelete: boolean;
-    canEdit: boolean;
-  };
-  pushTokens?: any;
-}
+import { UserDoc } from '@/app/types';
 
 export default function AdminPanelPage() {
   const { user, loading: authLoading } = useAuth();
-  const [currentUserData, setCurrentUserData] = useState<UserRecord | null>(null);
-  const [allUsers, setAllUsers] = useState<UserRecord[]>([]);
+  const [currentUserData, setCurrentUserData] = useState<UserDoc | null>(null);
+  const [allUsers, setAllUsers] = useState<UserDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
@@ -53,16 +41,16 @@ export default function AdminPanelPage() {
         const data = userSnap.data() as Record<string, any> | undefined;
 
         if (userSnap.exists() && data) {
-          const userData = { id: userSnap.id, ...data } as UserRecord;
+          const userData = { id: userSnap.id, ...data } as UserDoc;
           setCurrentUserData(userData);
 
           if (userData.isAdmin) {
             const usersRef = collection(db, 'users');
             const snapshot = await getDocs(usersRef);
-            const usersList: UserRecord[] = [];
+            const usersList: UserDoc[] = [];
             snapshot.forEach((docSnap) => {
               const docData = docSnap.data() as Record<string, any>;
-              usersList.push({ id: docSnap.id, ...docData } as UserRecord);
+              usersList.push({ id: docSnap.id, ...docData } as UserDoc);
             });
             setAllUsers(usersList);
           }
