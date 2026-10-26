@@ -202,7 +202,7 @@ export default function StatsPage() {
   }
 
   return (
-    <Container size="lg" my={30} pb={80}>
+    <Container size="lg" pt={40} my={30} pb={80}>
       <Group justify="space-between" align="center" mb="lg">
         <div>
           <Title order={2} c="white" fw={800}>Season Statistics</Title>

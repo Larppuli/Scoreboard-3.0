@@ -24,6 +24,7 @@ export function BottomNav() {
     <Paper 
       shadow="md" 
       p="xs"
+      pb={25}
       withBorder 
       style={{ 
         position: 'fixed', 

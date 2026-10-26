@@ -535,7 +535,7 @@ export default function SeasonDetailPage() {
   const isActive = season.status === 'active';
 
   return (
-    <Container size="lg" my={30} pb={80}>
+    <Container size="lg" my={30} pb={80} pt={40}>
       {/* Top Action Bar */}
       <Group justify="space-between" mb="lg">
         <Button 

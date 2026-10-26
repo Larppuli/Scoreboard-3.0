@@ -145,7 +145,7 @@ export default function FriendsPage() {
   }
 
   return (
-    <Container size="md" my={30} pb={80}>
+    <Container size="md" my={30} pb={80} pt={40}>
       {/* Navigation & Header */}
       <Group justify="space-between" align="center" mb="xl">
         <Group gap="md">

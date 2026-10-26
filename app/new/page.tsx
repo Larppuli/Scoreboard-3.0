@@ -231,7 +231,7 @@ export default function NewGamePage() {
     }));
 
   return (
-    <Container size={520} my={30} pb={80}>
+    <Container size={520} my={30} pb={80} pt={40}>
       <Paper radius="lg" p="xl" withBorder bg="var(--mantine-color-dark-8)" style={{ borderColor: 'var(--mantine-color-dark-5)' }}>
         <form onSubmit={handleSubmit}>
           <Stack gap="md">

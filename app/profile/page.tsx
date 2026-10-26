@@ -132,7 +132,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <Container size={500} my={30} pb={80}>
+    <Container size={500} my={30} pb={80} pt={40}>
       {/* Top Header Bar */}
       <Group justify="space-between" align="center" mb="lg">
         <Group gap="sm">
