@@ -124,7 +124,7 @@ export default function AdminPanelPage() {
   }
 
   return (
-    <Container size="sm" my={16} px={20} pb={40}>
+    <Container size="sm" my={16} pt={70} pb={40}>
       <Group justify="space-between" align="center" mb="md">
         <div>
           <Group gap={8}>

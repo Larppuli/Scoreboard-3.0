@@ -116,7 +116,7 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
             )}
           </ThemeIcon>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <Title order={4} c="white" fw={700} style={{ lineHeight: 1.2 }}>
+            <Title size="lg" order={4} c="white" fw={700} style={{ lineHeight: 1.2 }}>
               {season.name}
             </Title>
             <Text size="xs" c="dimmed" fw={500}>

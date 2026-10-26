@@ -107,7 +107,7 @@ export default function DashboardLandingPage() {
   const totalRequestsCount = pendingReceived.length + pendingSent.length;
 
   return (
-    <Container size="md" pt={40} my={30} pb={80}>
+    <Container size="md" pt={70} my={30} pb={80}>
       {/* Welcome & Quick Actions Header */}
       <Group justify="space-between" align="center" mb="xl">
         <div>

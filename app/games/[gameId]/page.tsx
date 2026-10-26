@@ -280,7 +280,7 @@ export default function EditGamePage() {
     }));
 
   return (
-    <Container size={520} my={30} pb={80} pt={40}>
+    <Container size={520} my={30} pb={80} pt={70}>
       <Group justify="space-between" mb="lg">
         <Button 
           variant="subtle" 

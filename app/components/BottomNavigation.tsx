@@ -33,7 +33,6 @@ export function BottomNav() {
         right: 0, 
         zIndex: 100,
         borderRadius: 0,
-        paddingBottom: 'calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom, 0px))',
       }}
     >
       <Group justify="space-around" wrap="nowrap">
