@@ -285,7 +285,7 @@ export default function EditGamePage() {
         <Button 
           variant="subtle" 
           color="gray"
-          size="xs"
+          size="sm"
           leftSection={<IconArrowLeft size={16} />}
           onClick={() => router.back()}
         >
@@ -294,7 +294,7 @@ export default function EditGamePage() {
         <Button 
           variant="light" 
           color="red" 
-          size="xs"
+          size="sm"
           leftSection={<IconTrash size={16} />}
           onClick={() => setDeleteModalOpened(true)}
           disabled={cannotDelete}
@@ -314,12 +314,12 @@ export default function EditGamePage() {
           <Stack gap="md">
             <Group justify="space-between" align="center" mb={4}>
               <Group gap="sm">
-                <ThemeIcon color="blue" variant="light" size={40} radius="md">
-                  <IconEdit size={22} />
+                <ThemeIcon color="blue" variant="light" size={44} radius="md">
+                  <IconEdit size={24} />
                 </ThemeIcon>
                 <div>
                   <Title order={3} c="white" fw={800}>Edit Match</Title>
-                  <Text size="xs" c="dimmed">Update details, players, or location</Text>
+                  <Text size="sm" c="dimmed">Update details, players, or location</Text>
                 </div>
               </Group>
             </Group>
@@ -334,10 +334,10 @@ export default function EditGamePage() {
                 }}
               >
                 <Group gap="xs" wrap="nowrap">
-                  <ThemeIcon color="red" variant="light" size={24} radius="xl">
-                    <IconLock size={14} />
+                  <ThemeIcon color="red" variant="light" size={26} radius="xl">
+                    <IconLock size={15} />
                   </ThemeIcon>
-                  <Text size="xs" c="red.4" fw={600}>
+                  <Text size="sm" c="red.4" fw={600}>
                     {isSeasonClosed 
                       ? 'This game belongs to a closed season and can no longer be edited or deleted.' 
                       : 'You do not have the required permissions to edit games.'}
@@ -350,9 +350,9 @@ export default function EditGamePage() {
               label="Sport"
               placeholder="Select or type a sport"
               required
-              size="sm"
+              size="md"
               data={sportOptions}
-              leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
+              leftSection={<IconBallFootball size={18} color="var(--mantine-color-blue-4)" />}
               disabled={cannotEdit}
               {...form.getInputProps('sport')}
             />
@@ -361,7 +361,7 @@ export default function EditGamePage() {
               label="Game Date"
               placeholder="Pick date"
               required
-              size="sm"
+              size="md"
               maxDate={new Date()}
               disabled={cannotEdit}
               {...form.getInputProps('date')}
@@ -371,7 +371,7 @@ export default function EditGamePage() {
               label="Participants"
               placeholder="Select players from your friends"
               required
-              size="sm"
+              size="md"
               data={friendOptions}
               searchable
               clearable
@@ -383,16 +383,16 @@ export default function EditGamePage() {
               label="Winner"
               placeholder="Select match winner"
               required
-              size="sm"
+              size="md"
               data={participantWinnerOptions}
               disabled={cannotEdit || form.values.participantIds.length === 0}
-              leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
+              leftSection={<IconTrophy size={18} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
             />
 
             <Box 
-              p="xs" 
-              px="sm"
+              p="sm" 
+              px="md"
               mt={4}
               style={{ 
                 borderRadius: 'var(--mantine-radius-md)',
@@ -402,10 +402,10 @@ export default function EditGamePage() {
             >
               <Group justify="space-between" align="center">
                 <Stack gap={2}>
-                  <Text size="10px" tt="uppercase" fw={700} c="dimmed">
+                  <Text size="xs" tt="uppercase" fw={700} c="dimmed" style={{ letterSpacing: '0.4px' }}>
                     Match Coordinates
                   </Text>
-                  <Text size="xs" fw={600} c="gray.3">
+                  <Text size="sm" fw={600} c="gray.3">
                     {form.values.locationText}
                   </Text>
                 </Stack>
@@ -413,8 +413,8 @@ export default function EditGamePage() {
                   <Button 
                     variant="light" 
                     color="blue"
-                    size="xs" 
-                    leftSection={<IconMapPin size={14} />}
+                    size="sm" 
+                    leftSection={<IconMapPin size={15} />}
                     loading={gettingLocation}
                     onClick={handleGetLocation}
                     disabled={cannotEdit}
@@ -424,8 +424,8 @@ export default function EditGamePage() {
                   <Button 
                     variant="light" 
                     color="cyan"
-                    size="xs" 
-                    leftSection={<IconMapPin size={14} />}
+                    size="sm" 
+                    leftSection={<IconMapPin size={15} />}
                     onClick={() => setMapModalOpened(true)}
                     disabled={cannotEdit}
                   >
@@ -439,11 +439,11 @@ export default function EditGamePage() {
               type="submit" 
               fullWidth 
               mt="md" 
-              size="md" 
+              size="lg" 
               radius="md"
               loading={submitting}
               disabled={cannotEdit}
-              leftSection={<IconBallFootball size={18} />}
+              leftSection={<IconBallFootball size={20} />}
               style={{ fontWeight: 600 }}
             >
               Save Changes
@@ -456,7 +456,7 @@ export default function EditGamePage() {
       <Modal
         opened={mapModalOpened}
         onClose={() => setMapModalOpened(false)}
-        title={<Text fw={700} c="white">Pick Location on Map</Text>}
+        title={<Text fw={700} c="white" size="lg">Pick Location on Map</Text>}
         size="lg"
         centered
         styles={{
@@ -475,21 +475,21 @@ export default function EditGamePage() {
       <Modal
         opened={deleteModalOpened}
         onClose={() => setDeleteModalOpened(false)}
-        title={<Text fw={700} c="white">Confirm Game Deletion</Text>}
+        title={<Text fw={700} c="white" size="lg">Confirm Game Deletion</Text>}
         centered
         styles={{
           content: { backgroundColor: 'var(--mantine-color-dark-8)', border: '1px solid var(--mantine-color-dark-5)' },
           header: { backgroundColor: 'var(--mantine-color-dark-8)' },
         }}
       >
-        <Text size="sm" c="dimmed" mb="xl">
+        <Text size="md" c="dimmed" mb="xl">
           Are you sure you want to delete this game? This action cannot be undone and will remove it from all stats.
         </Text>
         <Group justify="flex-end" gap="sm">
-          <Button variant="default" size="xs" onClick={() => setDeleteModalOpened(false)}>
+          <Button variant="default" size="sm" onClick={() => setDeleteModalOpened(false)}>
             Cancel
           </Button>
-          <Button color="red" size="xs" loading={deleting} onClick={handleDeleteGame}>
+          <Button color="red" size="sm" loading={deleting} onClick={handleDeleteGame}>
             Delete Game
           </Button>
         </Group>

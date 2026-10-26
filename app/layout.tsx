@@ -36,12 +36,17 @@ export default function RootLayout({
         <ColorSchemeScript />
       </head>
 
-      <body style={{ backgroundColor: 'var(--mantine-color-dark-9)', color: 'var(--mantine-color-text)' }}>
+      <body style={{ backgroundColor: 'var(--mantine-color-dark-9)', color: 'var(--mantine-color-text)', margin: 0 }}>
         <MantineProvider defaultColorScheme="dark">
           <Notifications position="top-right" />
 
           <AuthProvider>
-            {children}
+            <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', paddingBottom: '70px' }}>
+              <div style={{ flex: 1 }}>
+                {children}
+              </div>
+              <BottomNav />
+            </div>
           </AuthProvider>
         </MantineProvider>
       </body>

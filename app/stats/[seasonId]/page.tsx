@@ -26,7 +26,6 @@ function formatDate(timestamp: any): string {
   }) : 'N/A';
 }
 
-
 function deductDate(timestamp: any): string {
   return timestamp?.toDate ? timestamp.toDate().toLocaleDateString(undefined, {
     month: 'short',
@@ -34,6 +33,7 @@ function deductDate(timestamp: any): string {
     year: 'numeric'
   }) : 'N/A';
 }
+
 // ---------------------------------------------------------------------------
 // LeagueTable
 // ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ interface LeagueTableProps {
 function LeagueTable({ leagueTable }: LeagueTableProps) {
   if (leagueTable.length === 0) {
     return (
-      <Text c="dimmed" ta="center" py="xl" size="sm">
+      <Text c="dimmed" ta="center" py="xl" size="md">
         No games recorded in this season yet.
       </Text>
     );
@@ -71,20 +71,20 @@ function LeagueTable({ leagueTable }: LeagueTableProps) {
         }}
       >
         <Box w={28} />
-        <Text size="10px" fw={700} c="dimmed" tt="uppercase" style={{ flex: 1, letterSpacing: '0.4px' }}>
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ flex: 1, letterSpacing: '0.4px' }}>
           Player
         </Text>
-        <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" w={30} visibleFrom="xs">
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30} visibleFrom="xs">
           P
         </Text>
-        <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
           W
         </Text>
-        <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
           L
         </Text>
         <Text
-          size="10px"
+          size="xs"
           fw={700}
           c="dimmed"
           tt="uppercase"
@@ -127,16 +127,16 @@ function LeagueTable({ leagueTable }: LeagueTableProps) {
             {/* Position with zone bar */}
             <Group gap={5} wrap="nowrap" w={28}>
               <Box w={3} h={16} bg={zoneColor} style={{ borderRadius: 2, flexShrink: 0 }} />
-              <Text size="xs" fw={700} c={isFirst ? '#ffd43b' : 'gray.5'}>
+              <Text size="sm" fw={700} c={isFirst ? '#ffd43b' : 'gray.5'}>
                 {index + 1}
               </Text>
             </Group>
 
             {/* Name */}
             <Group gap={6} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-              {isFirst && <IconTrophy size={12} style={{ color: '#ffd43b', flexShrink: 0 }} />}
+              {isFirst && <IconTrophy size={14} style={{ color: '#ffd43b', flexShrink: 0 }} />}
               <Text
-                size="xs"
+                size="sm"
                 fw={isFirst ? 700 : 500}
                 c={isFirst ? 'white' : 'gray.3'}
                 truncate
@@ -146,24 +146,24 @@ function LeagueTable({ leagueTable }: LeagueTableProps) {
             </Group>
 
             {/* Played - hidden on very small screens */}
-            <Text size="xs" c="dimmed" ta="center" w={30} visibleFrom="xs">
+            <Text size="sm" c="dimmed" ta="center" w={30} visibleFrom="xs">
               {row.played}
             </Text>
 
             {/* Wins */}
-            <Text size="xs" fw={600} c="green.5" ta="center" w={30}>
+            <Text size="sm" fw={600} c="green.5" ta="center" w={30}>
               {row.wins}
             </Text>
 
             {/* Losses */}
-            <Text size="xs" c="dimmed" ta="center" w={30}>
+            <Text size="sm" c="dimmed" ta="center" w={30}>
               {row.losses}
             </Text>
 
             {/* Points - emphasized like Flashscore's Pts column */}
             <Box w={40} ta="center">
               <Text
-                size="xs"
+                size="sm"
                 fw={800}
                 c={isFirst ? '#ffd43b' : 'white'}
                 style={{
@@ -241,10 +241,10 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
       style={{ borderColor: 'var(--mantine-color-dark-5)' }}
     >
       <Group gap={8} mb="md">
-        <ThemeIcon color="blue" variant="light" size={26} radius="md">
-          <IconChartBar size={15} />
+        <ThemeIcon color="blue" variant="light" size={28} radius="md">
+          <IconChartBar size={16} />
         </ThemeIcon>
-        <Text fw={700} size="sm" c="white">
+        <Text fw={700} size="md" c="white">
           Season Insights
         </Text>
       </Group>
@@ -252,25 +252,25 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
       {/* Top summary stats */}
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mb="lg">
         <StatTile
-          icon={<IconBallFootball size={14} />}
+          icon={<IconBallFootball size={16} />}
           label="Total Games"
           value={String(totalGames)}
           color="blue"
         />
         <StatTile
-          icon={<IconCalendarStats size={14} />}
+          icon={<IconCalendarStats size={16} />}
           label="Days Played"
           value={String(uniqueDays.size)}
           color="grape"
         />
         <StatTile
-          icon={<IconUsers size={14} />}
+          icon={<IconUsers size={16} />}
           label="Avg Players/Game"
           value={avgPlayersPerGame.toFixed(1)}
           color="teal"
         />
         <StatTile
-          icon={<IconFlame size={14} />}
+          icon={<IconFlame size={16} />}
           label="Most Active"
           value={mostActive ? mostActive.name : '—'}
           color="orange"
@@ -283,7 +283,7 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
         {/* Sports breakdown */}
         <div>
-          <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
+          <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
             Sports Played
           </Text>
           <Stack gap={8}>
@@ -292,8 +292,8 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
               return (
                 <div key={sport}>
                   <Group justify="space-between" mb={3}>
-                    <Text size="xs" fw={600} c="gray.2">{sport}</Text>
-                    <Text size="xs" c="dimmed">{count} game{count !== 1 ? 's' : ''}</Text>
+                    <Text size="sm" fw={600} c="gray.2">{sport}</Text>
+                    <Text size="sm" c="dimmed">{count} game{count !== 1 ? 's' : ''}</Text>
                   </Group>
                   <Progress value={pct} size={6} radius="xl" color="blue" />
                 </div>
@@ -304,17 +304,17 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
 
         {/* Win percentage leaderboard */}
         <div>
-          <Text size="10px" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
+          <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
             Win Percentage
           </Text>
           <Stack gap={8}>
             {winPctList.map((p) => (
               <div key={p.id}>
                 <Group justify="space-between" mb={3}>
-                  <Text size="xs" fw={600} c="gray.2" truncate style={{ maxWidth: '60%' }}>
+                  <Text size="sm" fw={600} c="gray.2" truncate style={{ maxWidth: '60%' }}>
                     {p.name}
                   </Text>
-                  <Text size="xs" c="dimmed">
+                  <Text size="sm" c="dimmed">
                     {p.winPct.toFixed(0)}% ({p.wins}/{p.played})
                   </Text>
                 </Group>
@@ -357,14 +357,14 @@ function StatTile({
       }}
     >
       <Group gap={6} mb={4}>
-        <ThemeIcon color={color} variant="light" size={20} radius="sm">
+        <ThemeIcon color={color} variant="light" size={22} radius="sm">
           {icon}
         </ThemeIcon>
-        <Text size="9px" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.3px' }}>
+        <Text size="10px" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.3px' }}>
           {label}
         </Text>
       </Group>
-      <Text size={isTextValue ? 'sm' : 'lg'} fw={800} c="white" truncate>
+      <Text size={isTextValue ? 'md' : 'xl'} fw={800} c="white" truncate>
         {value}
       </Text>
     </Box>
@@ -551,15 +551,13 @@ export default function SeasonDetailPage() {
           <Badge 
             color={isActive ? 'green' : 'yellow'} 
             variant={isActive ? 'filled' : 'light'} 
-            size="md"
+            size="lg"
             radius="sm"
             tt="uppercase"
             fw={700}
           >
             {isActive ? 'Active Season' : 'Closed'}
           </Badge>
-
-
         </Group>
       </Group>
 
@@ -591,8 +589,8 @@ export default function SeasonDetailPage() {
                 {season.name}
               </Title>
               <Group gap={6} mt={2}>
-                <IconCalendar size={14} color="var(--mantine-color-dimmed)" />
-                <Text size="xs" c="dimmed" fw={500}>
+                <IconCalendar size={16} color="var(--mantine-color-dimmed)" />
+                <Text size="sm" c="dimmed" fw={500}>
                   {formatDate(season.startDate)} – {formatEndDate(season.endDate)}
                 </Text>
               </Group>
@@ -615,10 +613,10 @@ export default function SeasonDetailPage() {
                   <IconTrophy size={18} style={{ color: '#ffd43b' }} />
                 </ThemeIcon>
                 <div>
-                  <Text size="10px" fw={700} c="#ffd43b" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                  <Text size="xs" fw={700} c="#ffd43b" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
                     Season Winner
                   </Text>
-                  <Text size="sm" fw={700} c="white">
+                  <Text size="md" fw={700} c="white">
                     {championName || 'No winner recorded'}
                   </Text>
                 </div>
@@ -654,7 +652,7 @@ export default function SeasonDetailPage() {
 
         <Tabs.Panel value="games">
           {seasonGames.length === 0 ? (
-            <Text c="dimmed" ta="center" py="xl" size="sm">
+            <Text c="dimmed" ta="center" py="xl" size="md">
               No games played in this season yet.
             </Text>
           ) : (
@@ -689,8 +687,8 @@ export default function SeasonDetailPage() {
                           <IconBallFootball size={16} />
                         </ThemeIcon>
                         <div>
-                          <Text fw={700} size="xs" c="white">{game.sport}</Text>
-                          <Text c="dimmed" size="10px">
+                          <Text fw={700} size="sm" c="white">{game.sport}</Text>
+                          <Text c="dimmed" size="xs">
                             {formatDate(game.date)} • {game.participants?.length || 0} players
                           </Text>
                         </div>
@@ -699,7 +697,7 @@ export default function SeasonDetailPage() {
                       <Group gap="xs">
                         <Group gap={4}>
                           <IconTrophy size={14} style={{ color: '#ffd43b' }} />
-                          <Text size="xs" fw={600} c="yellow.4">
+                          <Text size="sm" fw={600} c="yellow.4">
                             {winnerName || 'Unknown'}
                           </Text>
                         </Group>

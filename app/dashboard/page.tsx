@@ -1,4 +1,3 @@
-// app/dashboard/page.tsx
 'use client';
 import { useEffect, useState } from 'react';
 import { 
@@ -113,7 +112,7 @@ export default function DashboardLandingPage() {
       <Group justify="space-between" align="center" mb="xl">
         <div>
           <Title order={2} c="white" fw={800}>Dashboard</Title>
-          <Text c="dimmed" size="sm" mt={2}>
+          <Text c="dimmed" size="lg" mt={2}>
             Welcome back, {currentUserName}
           </Text>
         </div>
@@ -158,7 +157,7 @@ export default function DashboardLandingPage() {
                 <Group gap="sm">
                   <ThemeIconWrapper color="green" icon={<IconClock size={20} />} />
                   <div>
-                    <Text size="xs" fw={700} c="green.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                    <Text size="md" fw={700} c="green.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
                       Active Season
                     </Text>
                     <Title order={4} c="white">{activeSeason.name}</Title>
@@ -166,7 +165,7 @@ export default function DashboardLandingPage() {
                 </Group>
                 <Badge color="green" variant="light">Ongoing</Badge>
               </Group>
-              <Text size="xs" c="dimmed" mt={8}>
+              <Text size="md" c="dimmed" mt={8}>
                 Click here to check standings, rankings, and match history for the current active season.
               </Text>
             </Card>
@@ -187,7 +186,7 @@ export default function DashboardLandingPage() {
 
 
             {recentGames.length === 0 ? (
-              <Text c="dimmed" ta="center" py="xl" size="sm">
+              <Text c="dimmed" ta="center" py="xl" size="lg">
                 No games logged yet. Be the first to log a match!
               </Text>
             ) : (
@@ -210,19 +209,14 @@ export default function DashboardLandingPage() {
                       }}
                       onClick={() => router.push(`/games/${game.id}`)}
                     >
-                      <Group justify="space-between" align="center">
-                        <Group gap="md">
-                          <Avatar radius="xl" color="blue" size="md">
-                            {game.sport?.charAt(0) || 'G'}
-                          </Avatar>
+                      <Group px="xs" justify="space-between" align="center">
                           <div>
-                            <Text fw={600} size="sm" c="white">{game.sport}</Text>
-                            <Text size="xs" c="dimmed">{dateStr}</Text>
+                            <Text fw={600} size="md" c="white">{game.sport}</Text>
+                            <Text size="md" c="dimmed">{dateStr}</Text>
                           </div>
-                        </Group>
                         <Group gap="xs">
                           <IconTrophy size={16} style={{ color: '#ffd43b', filter: 'drop-shadow(0 0 4px rgba(250, 176, 5, 0.8))' }} />
-                          <Text size="xs" fw={600} c="yellow.4">Winner: {winnerName}</Text>
+                          <Text size="md" fw={600} c="yellow.4">Winner: {winnerName}</Text>
                         </Group>
                       </Group>
                     </Card>
@@ -254,7 +248,7 @@ export default function DashboardLandingPage() {
             </Group>
 
             {totalRequestsCount === 0 ? (
-              <Text c="dimmed" ta="center" py="lg" size="xs">
+              <Text c="dimmed" ta="center" py="lg" size="md">
                 No pending friend requests.
               </Text>
             ) : (
@@ -262,7 +256,7 @@ export default function DashboardLandingPage() {
                 {/* Received Requests */}
                 {pendingReceived.length > 0 && (
                   <Stack gap="xs">
-                    <Text size="xs" fw={700} c="blue.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                    <Text size="md" fw={700} c="blue.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
                       Incoming ({pendingReceived.length})
                     </Text>
                     {pendingReceived.map((req) => (
@@ -279,12 +273,12 @@ export default function DashboardLandingPage() {
                             <Avatar size="sm" radius="xl" color="blue">
                               {req.senderUser?.displayName?.charAt(0) || '?'}
                             </Avatar>
-                            <Text size="xs" fw={500} c="white" truncate maw={100}>
+                            <Text size="md" fw={500} c="white" truncate maw={130}>
                               {req.senderUser?.displayName || 'Unknown User'}
                             </Text>
                           </Group>
                           <Button 
-                            size="compact-xs" 
+                            size="compact-md" 
                             color="blue"
                             onClick={() => router.push('/profile/friends')}
                           >
@@ -299,7 +293,7 @@ export default function DashboardLandingPage() {
                 {/* Sent Requests */}
                 {pendingSent.length > 0 && (
                   <Stack gap="xs">
-                    <Text size="xs" fw={700} c="yellow.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                    <Text size="md" fw={700} c="yellow.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
                       Sent ({pendingSent.length})
                     </Text>
                     {pendingSent.map((req) => (
@@ -316,11 +310,11 @@ export default function DashboardLandingPage() {
                             <Avatar size="sm" radius="xl" color="yellow">
                               {req.receiverUser?.displayName?.charAt(0) || '?'}
                             </Avatar>
-                            <Text size="xs" fw={500} c="white" truncate maw={100}>
+                            <Text size="md" fw={500} c="white" truncate maw={130}>
                               {req.receiverUser?.displayName || 'Unknown User'}
                             </Text>
                           </Group>
-                          <Badge size="xs" variant="light" color="yellow" leftSection={<IconSend size={10} />}>
+                          <Badge size="md" variant="light" color="yellow" leftSection={<IconSend size={10} />}>
                             Sent
                           </Badge>
                         </Group>
@@ -335,7 +329,7 @@ export default function DashboardLandingPage() {
               variant="light" 
               fullWidth 
               mt="md" 
-              size="xs"
+              size="md"
               color="blue"
               onClick={() => router.push('/profile/friends')}
             >

@@ -124,7 +124,7 @@ export default function AdminPanelPage() {
   }
 
   return (
-    <Container size="sm" my={16} px={8} pb={40}>
+    <Container size="sm" my={16} px={20} pb={40}>
       <Group justify="space-between" align="center" mb="md">
         <div>
           <Group gap={8}>
@@ -133,7 +133,7 @@ export default function AdminPanelPage() {
             </ThemeIcon>
             <Title order={3} c="white" fw={700}>Admin User Management</Title>
           </Group>
-          <Text c="dimmed" size="xs" mt={2}>
+          <Text c="dimmed" size="md" mt={2}>
             Manage user permissions
           </Text>
         </div>

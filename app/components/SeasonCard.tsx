@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { 
   Card, Group, Title, Badge, Text, ThemeIcon, 
-  Skeleton, Box 
+  Skeleton, Box, Stack 
 } from '@mantine/core';
 import { 
   IconTrophy, IconCalendar, IconClock, 
@@ -20,16 +20,16 @@ function formatDate(timestamp: Season['startDate']): string {
   }) : 'N/A';
 }
 
-  const formatEndDate = (timestamp: any): string => {
-    if (!timestamp?.toDate) return 'N/A';
-    const endDate = timestamp.toDate();
-    const adjustedMs = endDate.getTime() - 24 * 60 * 60 * 1000;
-    const adjustedDate = new Date(adjustedMs);
-    return adjustedDate.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-    });
-  }
+const formatEndDate = (timestamp: any): string => {
+  if (!timestamp?.toDate) return 'N/A';
+  const endDate = timestamp.toDate();
+  const adjustedMs = endDate.getTime() - 24 * 60 * 60 * 1000;
+  const adjustedDate = new Date(adjustedMs);
+  return adjustedDate.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+};
 
 function getDaysLeft(endDateProp: Season['endDate']): number | null {
   if (!endDateProp?.toDate) return null;
@@ -100,57 +100,61 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
       onClick={onClick}
     >
       {/* Header */}
-      <Group justify="space-between" align="center" wrap="nowrap" mb={8}>
-        <Group gap="xs" wrap="nowrap">
+      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs" mb={10}>
+        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
           <ThemeIcon 
             color={isActive ? 'green' : 'yellow'} 
             variant="light"
-            size={32} 
+            size={36} 
             radius="sm"
+            style={{ flexShrink: 0 }}
           >
             {isActive ? (
-              <IconClock size={16} />
+              <IconClock size={18} />
             ) : (
-              <IconTrophy size={16} style={{ color: '#ffd43b' }} />
+              <IconTrophy size={18} style={{ color: '#ffd43b' }} />
             )}
           </ThemeIcon>
-          <div>
-            <Title order={5} c="white" fw={700} style={{ lineHeight: 1.2 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Title order={4} c="white" fw={700} style={{ lineHeight: 1.2 }}>
               {season.name}
             </Title>
-            <Text size="10px" c="dimmed" fw={500}>
+            <Text size="xs" c="dimmed" fw={500}>
               {isActive ? 'Active Season' : 'Closed Season'}
             </Text>
           </div>
         </Group>
 
-        <Group gap={4} wrap="nowrap">
+        {/* Stacked Equal-Width Badges */}
+        <Stack gap={4} align="stretch" style={{ flexShrink: 0, minWidth: 70 }}>
+          <Badge 
+            color={isActive ? 'green' : 'yellow'} 
+            variant={isActive ? 'filled' : 'light'} 
+            size="sm"
+            radius="sm"
+            tt="uppercase"
+            fw={700}
+            fullWidth
+          >
+            {isActive ? 'Active' : 'Closed'}
+          </Badge>
           {isActive && daysLeft !== null && (
             <Badge 
               color={daysLeft < 0 ? 'red' : daysLeft <= 7 ? 'yellow' : 'blue'} 
               variant="light" 
-              size="xs"
+              size="sm"
               radius="sm"
+              fullWidth
             >
               {daysLeft < 0 ? 'Ended' : daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}
             </Badge>
           )}
-          <Badge 
-            color={isActive ? 'green' : 'yellow'} 
-            variant={isActive ? 'filled' : 'light'} 
-            size="xs"
-            radius="sm"
-            tt="uppercase"
-            fw={700}
-          >
-            {isActive ? 'Active' : 'Closed'}
-          </Badge>
-        </Group>
+        </Stack>
       </Group>
 
       {/* Inline Stat Strip */}
       <Box 
-        py={6} 
+        py={8} 
         px={10}
         style={{ 
           borderRadius: 'var(--mantine-radius-sm)',
@@ -158,18 +162,18 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
           border: '1px solid var(--mantine-color-dark-6)'
         }}
       >
-        <Group justify="space-between" align="center" wrap="nowrap">
-          <Group gap={4} wrap="nowrap">
-            <IconCalendar size={13} color="var(--mantine-color-dimmed)" />
+        <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+          <Group gap={6} wrap="nowrap">
+            <IconCalendar size={14} color="var(--mantine-color-dimmed)" style={{ flexShrink: 0 }} />
             <Text size="xs" c="dimmed" fw={500}>
               {formatDate(season.startDate)} – {formatEndDate(season.endDate)}
             </Text>
           </Group>
 
-          <Group gap={4} wrap="nowrap">
-            <IconBallFootball size={13} color="var(--mantine-color-blue-4)" />
+          <Group gap={6} wrap="nowrap">
+            <IconBallFootball size={14} color="var(--mantine-color-blue-4)" style={{ flexShrink: 0 }} />
             {loadingDetails ? (
-              <Skeleton height={12} width={24} radius="xs" />
+              <Skeleton height={14} width={30} radius="xs" />
             ) : (
               <Text size="xs" fw={700} c="gray.3">
                 {gameCount ?? 0} {gameCount === 1 ? 'game' : 'games'}
@@ -182,8 +186,8 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
       {/* Winner Bar for Closed Seasons */}
       {!isActive && (
         <Box 
-          mt={6}
-          py={4}
+          mt={8}
+          py={6}
           px={10}
           style={{ 
             borderRadius: 'var(--mantine-radius-sm)',
@@ -192,17 +196,17 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
           }}
         >
           <Group justify="space-between" align="center" wrap="nowrap">
-            <Group gap={4} wrap="nowrap">
-              <IconTrophy size={13} style={{ color: hasWinner ? '#ffd43b' : 'var(--mantine-color-dimmed)' }} />
+            <Group gap={6} wrap="nowrap">
+              <IconTrophy size={14} style={{ color: hasWinner ? '#ffd43b' : 'var(--mantine-color-dimmed)', flexShrink: 0 }} />
               <Text size="xs" fw={700} c={hasWinner ? '#ffd43b' : 'dimmed'}>
                 Winner
               </Text>
             </Group>
 
             {loadingDetails ? (
-              <Skeleton height={12} width={60} radius="xs" />
+              <Skeleton height={14} width={70} radius="xs" />
             ) : (
-              <Text size="xs" fw={700} c={hasWinner ? 'white' : 'dimmed'} truncate>
+              <Text size="xs" fw={700} c={hasWinner ? 'white' : 'dimmed'} truncate maw={160}>
                 {season.winnerId ? (winnerName || 'Unknown') : 'No winner'}
               </Text>
             )}
@@ -211,12 +215,12 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
       )}
 
       {/* Footer Cue */}
-      <Group justify="flex-end" align="center" mt={6} gap={2}>
-        <Text size="10px" fw={600} c="dimmed">
+      <Group justify="flex-end" align="center" mt={8} gap={4}>
+        <Text size="xs" fw={600} c="dimmed">
           View stats
         </Text>
         <IconChevronRight 
-          size={12} 
+          size={14} 
           className="action-arrow"
           style={{ color: 'var(--mantine-color-dimmed)', transition: 'transform 0.15s ease' }} 
         />

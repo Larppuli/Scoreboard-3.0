@@ -75,17 +75,17 @@ function PlayerPodiumRow({ row, rank }: { row: PodiumRow; rank: number }) {
     >
       <Group justify="space-between" wrap="nowrap">
         <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
-          <Text c="dimmed" fw={700} fz="sm" w={20} ta="center">
+          <Text c="dimmed" fw={700} fz="md" w={20} ta="center">
             {rank}
           </Text>
           <Avatar size={40} radius="xl" color="dark" style={{ fontWeight: 700, fontSize: 13 }}>
             {getInitials(row.name)}
           </Avatar>
           <Stack gap={0} style={{ minWidth: 0 }}>
-            <Text fw={600} c="white" truncate>
+            <Text fw={600} size="lg" c="white" truncate>
               {row.name}
             </Text>
-            <Text size="xs" c="dimmed">
+            <Text size="sm" c="dimmed">
               {row.total} podium finish{row.total !== 1 ? 'es' : ''}
             </Text>
           </Stack>
@@ -206,7 +206,7 @@ export default function StatsPage() {
       <Group justify="space-between" align="center" mb="lg">
         <div>
           <Title order={2} c="white" fw={800}>Season Statistics</Title>
-          <Text c="dimmed" size="sm" mt={2}>
+          <Text c="dimmed" size="lg" mt={2}>
             Overview of all active and closed seasons
           </Text>
         </div>
@@ -220,14 +220,14 @@ export default function StatsPage() {
 
         <Tabs.Panel value="seasons" pt="xl">
           {seasons.length === 0 ? (
-            <Text c="dimmed" ta="center" py={60}>
+            <Text c="dimmed" ta="center" py={60} size="lg">
               No seasons found in the database.
             </Text>
           ) : (
             <Stack gap="xl">
               {activeSeasons.length > 0 && (
                 <Stack gap="md">
-                  <Text size="xs" fw={700} c="blue.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                  <Text size="md" fw={700} c="blue.4" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
                     Active Seasons
                   </Text>
                   <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
@@ -244,7 +244,7 @@ export default function StatsPage() {
 
               {closedSeasons.length > 0 && (
                 <Stack gap="md">
-                  <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
+                  <Text size="md" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.5px' }}>
                     Closed Seasons
                   </Text>
                   <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
@@ -264,11 +264,11 @@ export default function StatsPage() {
 
         <Tabs.Panel value="podium" pt="xl">
           {closedSeasons.length === 0 ? (
-            <Text c="dimmed" ta="center" py={60}>
+            <Text c="dimmed" ta="center" py={60} size="lg">
               No closed seasons to compute podium statistics from.
             </Text>
           ) : podiumRows.length === 0 ? (
-            <Text c="dimmed" ta="center" py={60}>
+            <Text c="dimmed" ta="center" py={60} size="lg">
               No podium finishes found in closed seasons.
             </Text>
           ) : (

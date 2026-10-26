@@ -1,4 +1,3 @@
-// app/profile/page.tsx
 'use client';
 import { useEffect, useState } from 'react';
 import { 
@@ -137,12 +136,12 @@ export default function ProfilePage() {
       {/* Top Header Bar */}
       <Group justify="space-between" align="center" mb="lg">
         <Group gap="sm">
-          <ThemeIcon color="blue" variant="light" size={40} radius="md">
-            <IconUser size={22} />
+          <ThemeIcon color="blue" variant="light" size={44} radius="md">
+            <IconUser size={24} />
           </ThemeIcon>
           <div>
             <Title order={3} c="white" fw={800}>Profile</Title>
-            <Text size="xs" c="dimmed">Account settings & achievements</Text>
+            <Text size="sm" c="dimmed">Account settings & achievements</Text>
           </div>
         </Group>
 
@@ -150,7 +149,7 @@ export default function ProfilePage() {
           <Button
             variant="light"
             color="gray"
-            size="xs"
+            size="sm"
             leftSection={<IconBell size={16} />}
             onClick={() => setModalOpened(true)}
           >
@@ -169,7 +168,7 @@ export default function ProfilePage() {
       >
         <Stack align="center" mb="lg">
           <Avatar 
-            size={88} 
+            size={96} 
             radius="xl" 
             color="blue"
             style={{ 
@@ -183,7 +182,7 @@ export default function ProfilePage() {
             <Title order={3} c="white" fw={800}>
               {user?.displayName || 'My Profile'}
             </Title>
-            <Text c="dimmed" size="xs" mt={2}>
+            <Text c="dimmed" size="sm" mt={2}>
               {user?.email}
             </Text>
           </div>
@@ -199,7 +198,7 @@ export default function ProfilePage() {
             border: '1px solid var(--mantine-color-dark-6)'
           }}
         >
-          <Text size="10px" fw={700} c="dimmed" tt="uppercase" ta="center" mb="sm" style={{ letterSpacing: '0.5px' }}>
+          <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" mb="sm" style={{ letterSpacing: '0.5px' }}>
             Season Career Trophies
           </Text>
 
@@ -207,10 +206,10 @@ export default function ProfilePage() {
             {/* 1st Place */}
             <Stack gap={2} align="center">
               <Group gap={4}>
-                <IconTrophy size={18} style={{ color: '#ffd43b', filter: 'drop-shadow(0 0 4px rgba(250, 176, 5, 0.6))' }} />
-                <Text size="md" fw={800} c="white">{podiumCounts.first}</Text>
+                <IconTrophy size={20} style={{ color: '#ffd43b', filter: 'drop-shadow(0 0 4px rgba(250, 176, 5, 0.6))' }} />
+                <Text size="lg" fw={800} c="white">{podiumCounts.first}</Text>
               </Group>
-              <Badge size="xs" variant="light" color="yellow" radius="sm">
+              <Badge size="sm" variant="light" color="yellow" radius="sm">
                 1st Place
               </Badge>
             </Stack>
@@ -218,10 +217,10 @@ export default function ProfilePage() {
             {/* 2nd Place */}
             <Stack gap={2} align="center">
               <Group gap={4}>
-                <IconMedal size={18} style={{ color: '#ced4da' }} />
-                <Text size="md" fw={800} c="white">{podiumCounts.second}</Text>
+                <IconMedal size={20} style={{ color: '#ced4da' }} />
+                <Text size="lg" fw={800} c="white">{podiumCounts.second}</Text>
               </Group>
-              <Badge size="xs" variant="light" color="gray" radius="sm">
+              <Badge size="sm" variant="light" color="gray" radius="sm">
                 2nd Place
               </Badge>
             </Stack>
@@ -229,10 +228,10 @@ export default function ProfilePage() {
             {/* 3rd Place */}
             <Stack gap={2} align="center">
               <Group gap={4}>
-                <IconMedal size={18} style={{ color: '#f59f00' }} />
-                <Text size="md" fw={800} c="white">{podiumCounts.third}</Text>
+                <IconMedal size={20} style={{ color: '#f59f00' }} />
+                <Text size="lg" fw={800} c="white">{podiumCounts.third}</Text>
               </Group>
-              <Badge size="xs" variant="light" color="orange" radius="sm">
+              <Badge size="sm" variant="light" color="orange" radius="sm">
                 3rd Place
               </Badge>
             </Stack>
@@ -244,9 +243,9 @@ export default function ProfilePage() {
           <Button
             variant="light"
             color="blue"
-            size="md"
+            size="lg"
             radius="md"
-            leftSection={<IconUsers size={18} />}
+            leftSection={<IconUsers size={20} />}
             onClick={() => router.push('/profile/friends')}
             style={{ fontWeight: 600 }}
           >
@@ -256,10 +255,10 @@ export default function ProfilePage() {
           <Button
             variant="light"
             color="red"
-            size="md"
+            size="lg"
             radius="md"
             loading={loggingOut}
-            leftSection={<IconLogout size={18} />}
+            leftSection={<IconLogout size={20} />}
             onClick={handleLogout}
             style={{ fontWeight: 600 }}
           >
@@ -269,9 +268,9 @@ export default function ProfilePage() {
             <Button
               variant="light"
               color="teal"
-              size="md"
+              size="lg"
               radius="md"
-              leftSection={<IconUser size={18} />}
+              leftSection={<IconUser size={20} />}
               onClick={() => router.push('/admin')}
               style={{ fontWeight: 600 }}
             >
@@ -285,7 +284,7 @@ export default function ProfilePage() {
       <Modal 
         opened={modalOpened} 
         onClose={() => setModalOpened(false)} 
-        title={<Text fw={700} c="white">Pending Friend Requests</Text>}
+        title={<Text fw={700} c="white" size="lg">Pending Friend Requests</Text>}
         centered
         styles={{
           content: { backgroundColor: 'var(--mantine-color-dark-8)', border: '1px solid var(--mantine-color-dark-5)' },
@@ -293,11 +292,11 @@ export default function ProfilePage() {
         }}
       >
         {pendingRequests.length === 0 ? (
-          <Text c="dimmed" ta="center" py="xl" size="sm">
+          <Text c="dimmed" ta="center" py="xl" size="md">
             No pending friend requests
           </Text>
         ) : (
-          <Table verticalSpacing="xs" horizontalSpacing="xs">
+          <Table verticalSpacing="sm" horizontalSpacing="sm">
             <Table.Tbody>
               {pendingRequests.map((req) => {
                 const isLoading = actionLoadingId === req.id;
@@ -306,21 +305,21 @@ export default function ProfilePage() {
                 return (
                   <Table.Tr key={req.id}>
                     <Table.Td style={{ borderBottom: '1px solid var(--mantine-color-dark-6)' }}>
-                      <Group gap="xs" wrap="nowrap">
-                        <Avatar radius="xl" size="sm" color="blue">
+                      <Group gap="sm" wrap="nowrap">
+                        <Avatar radius="xl" size="md" color="blue">
                           {senderName.charAt(0)}
                         </Avatar>
-                        <Text fw={600} size="xs" c="white" truncate maw={140}>
+                        <Text fw={600} size="sm" c="white" truncate maw={160}>
                           {senderName}
                         </Text>
                       </Group>
                     </Table.Td>
                     <Table.Td ta="right" style={{ borderBottom: '1px solid var(--mantine-color-dark-6)' }}>
-                      <Group justify="flex-end" gap={6} wrap="nowrap">
+                      <Group justify="flex-end" gap={8} wrap="nowrap">
                         <Button
-                          size="xs"
+                          size="sm"
                           color="green"
-                          leftSection={<IconUserCheck size={12} />}
+                          leftSection={<IconUserCheck size={14} />}
                           loading={isLoading}
                           onClick={() => handleAcceptRequest(req.id)}
                         >

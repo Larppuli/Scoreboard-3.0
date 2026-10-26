@@ -236,12 +236,12 @@ export default function NewGamePage() {
         <form onSubmit={handleSubmit}>
           <Stack gap="md">
             <Group gap="sm" mb={4}>
-              <ThemeIcon color="blue" variant="light" size={40} radius="md">
-                <IconPlus size={22} />
+              <ThemeIcon color="blue" variant="light" size={44} radius="md">
+                <IconPlus size={24} />
               </ThemeIcon>
               <div>
                 <Title order={3} c="white" fw={800}>Log New Match</Title>
-                <Text size="xs" c="dimmed">Record game results to update season rankings</Text>
+                <Text size="sm" c="dimmed">Record game results to update season rankings</Text>
               </div>
             </Group>
 
@@ -255,10 +255,10 @@ export default function NewGamePage() {
                 }}
               >
                 <Group gap="xs" wrap="nowrap">
-                  <ThemeIcon color="red" variant="light" size={24} radius="xl">
-                    <IconLock size={14} />
+                  <ThemeIcon color="red" variant="light" size={26} radius="xl">
+                    <IconLock size={15} />
                   </ThemeIcon>
-                  <Text size="xs" c="red.4" fw={600}>
+                  <Text size="sm" c="red.4" fw={600}>
                     You do not have the required permissions to add new games.
                   </Text>
                 </Group>
@@ -267,9 +267,9 @@ export default function NewGamePage() {
 
             <Alert variant="light" color={activeSeason ? 'blue' : 'red'} icon={<IconInfoCircle size={18} />}>
               {activeSeason ? (
-                <Text size="xs" fw={500}>Recording under active season: <b style={{ color: 'white' }}>{activeSeason.name}</b></Text>
+                <Text size="sm" fw={500}>Recording under active season: <b style={{ color: 'white' }}>{activeSeason.name}</b></Text>
               ) : (
-                <Text size="xs" c="red.4" fw={600}>No active season found.</Text>
+                <Text size="sm" c="red.4" fw={600}>No active season found.</Text>
               )}
             </Alert>
 
@@ -277,10 +277,10 @@ export default function NewGamePage() {
               label="Sport"
               placeholder="Select or type a sport"
               required
-              size="sm"
+              size="md"
               data={sportOptions}
               disabled={cannotEdit}
-              leftSection={<IconBallFootball size={16} color="var(--mantine-color-blue-4)" />}
+              leftSection={<IconBallFootball size={18} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
             />
 
@@ -288,7 +288,7 @@ export default function NewGamePage() {
               label="Game Date"
               placeholder="Pick date"
               required
-              size="sm"
+              size="md"
               maxDate={new Date()}
               disabled={cannotEdit}
               {...form.getInputProps('date')}
@@ -298,7 +298,7 @@ export default function NewGamePage() {
               label="Participants"
               placeholder="Select players from your friends"
               required
-              size="sm"
+              size="md"
               data={friendOptions}
               searchable
               clearable
@@ -310,26 +310,26 @@ export default function NewGamePage() {
               label="Winner"
               placeholder="Select match winner"
               required
-              size="sm"
+              size="md"
               data={participantWinnerOptions}
               disabled={cannotEdit || form.values.participantIds.length === 0}
-              leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
+              leftSection={<IconTrophy size={18} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
             />
 
             {/* GPS Location Box & Map Picker Trigger */}
-            <Box p="xs" px="sm" mt={4} style={{ borderRadius: 'var(--mantine-radius-md)', backgroundColor: 'var(--mantine-color-dark-9)', border: '1px solid var(--mantine-color-dark-6)' }}>
+            <Box p="sm" px="md" mt={4} style={{ borderRadius: 'var(--mantine-radius-md)', backgroundColor: 'var(--mantine-color-dark-9)', border: '1px solid var(--mantine-color-dark-6)' }}>
               <Group justify="space-between" align="center">
                 <Stack gap={2}>
-                  <Text size="10px" tt="uppercase" fw={700} c="dimmed">Match Coordinates</Text>
-                  <Text size="xs" fw={600} c="gray.3">{form.values.locationText}</Text>
+                  <Text size="xs" tt="uppercase" fw={700} c="dimmed" style={{ letterSpacing: '0.4px' }}>Match Coordinates</Text>
+                  <Text size="sm" fw={600} c="gray.3">{form.values.locationText}</Text>
                 </Stack>
                 <Group gap="xs">
                   <Button 
                     variant="light" 
                     color="blue"
-                    size="xs" 
-                    leftSection={<IconMapPin size={14} />}
+                    size="sm" 
+                    leftSection={<IconMapPin size={15} />}
                     loading={gettingLocation}
                     onClick={handleGetLocation}
                     disabled={cannotEdit}
@@ -339,8 +339,8 @@ export default function NewGamePage() {
                   <Button 
                     variant="light" 
                     color="cyan"
-                    size="xs" 
-                    leftSection={<IconWorld size={14} />}
+                    size="sm" 
+                    leftSection={<IconWorld size={15} />}
                     onClick={() => setMapModalOpened(true)}
                     disabled={cannotEdit}
                   >
@@ -354,11 +354,11 @@ export default function NewGamePage() {
               type="submit" 
               fullWidth 
               mt="md" 
-              size="md" 
+              size="lg" 
               radius="md"
               loading={submitting}
               disabled={!activeSeason || cannotEdit}
-              leftSection={<IconBallFootball size={18} />}
+              leftSection={<IconBallFootball size={20} />}
             >
               Save Game
             </Button>
@@ -370,11 +370,16 @@ export default function NewGamePage() {
       <Modal 
         opened={mapModalOpened} 
         onClose={() => setMapModalOpened(false)} 
-        title="Click on map to select game location"
+        title={<Text fw={700} c="white" size="lg">Click on map to select game location</Text>}
         size="lg"
         centered
+        styles={{
+          content: { backgroundColor: 'var(--mantine-color-dark-8)', border: '1px solid var(--mantine-color-dark-5)' },
+          header: { backgroundColor: 'var(--mantine-color-dark-8)' },
+          body: { height: '400px' }
+        }}
       >
-        <Box h={400} style={{ width: '100%' }}>
+        <Box h="100%" style={{ width: '100%' }}>
           <MapPicker 
             initialLat={form.values.location.lat !== 0 ? form.values.location.lat : 60.3922} 
             initialLng={form.values.location.lng !== 0 ? form.values.location.lng : 25.0330} 

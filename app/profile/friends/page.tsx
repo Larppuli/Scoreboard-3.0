@@ -163,7 +163,7 @@ export default function FriendsPage() {
         <Button 
           variant="subtle" 
           color="gray"
-          size="xs"
+          size="sm"
           leftSection={<IconArrowLeft size={16} />}
           onClick={() => router.push('/profile')}
         >
@@ -175,8 +175,8 @@ export default function FriendsPage() {
       <Stack gap="md">
         <TextInput
           placeholder="Search by display name..."
-          size="sm"
-          leftSection={<IconSearch size={16} color="var(--mantine-color-blue-4)" />}
+          size="md"
+          leftSection={<IconSearch size={18} color="var(--mantine-color-blue-4)" />}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.currentTarget.value)}
           styles={{
@@ -190,7 +190,7 @@ export default function FriendsPage() {
 
         <Table.ScrollContainer minWidth={350}>
           <Table 
-            verticalSpacing="xs" 
+            verticalSpacing="sm" 
             horizontalSpacing="sm"
             bg="var(--mantine-color-dark-8)"
             style={{ 
@@ -201,10 +201,10 @@ export default function FriendsPage() {
           >
             <Table.Thead bg="var(--mantine-color-dark-9)">
               <Table.Tr>
-                <Table.Th c="dimmed" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <Table.Th c="dimmed" style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   User
                 </Table.Th>
-                <Table.Th c="dimmed" ta="right" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <Table.Th c="dimmed" ta="right" style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   Status / Action
                 </Table.Th>
               </Table.Tr>
@@ -214,7 +214,7 @@ export default function FriendsPage() {
               {filteredUsers.length === 0 ? (
                 <Table.Tr>
                   <Table.Td colSpan={2} align="center">
-                    <Text c="dimmed" py="xl" size="sm">
+                    <Text c="dimmed" py="xl" size="md">
                       No players found matching "{searchQuery}"
                     </Text>
                   </Table.Td>
@@ -227,11 +227,11 @@ export default function FriendsPage() {
                     <Table.Tr key={u.id} style={{ borderColor: 'var(--mantine-color-dark-6)' }}>
                       <Table.Td>
                         <Group gap="sm" wrap="nowrap">
-                          <Avatar size="sm" radius="xl" color="blue">
+                          <Avatar size="md" radius="xl" color="blue">
                             {u.displayName?.charAt(0) || '?'}
                           </Avatar>
                           <Box style={{ overflow: 'hidden' }}>
-                            <Text fw={600} size="xs" c="white" truncate>
+                            <Text fw={600} size="sm" c="white" truncate>
                               {u.displayName}
                             </Text>
                           </Box>
@@ -241,10 +241,10 @@ export default function FriendsPage() {
                       <Table.Td ta="right">
                         {u.friendshipStatus === 'none' && (
                           <Button
-                            size="xs"
+                            size="sm"
                             variant="light"
                             color="blue"
-                            leftSection={<IconUserPlus size={14} />}
+                            leftSection={<IconUserPlus size={16} />}
                             loading={isLoading}
                             onClick={() => handleSendRequest(u.id)}
                           >
@@ -254,7 +254,7 @@ export default function FriendsPage() {
 
                         {u.friendshipStatus === 'pending_sent' && (
                           <Group justify="flex-end" gap={6} wrap="nowrap">
-                            <Badge size="xs" variant="light" color="yellow" radius="sm" leftSection={<IconClock size={10} />}>
+                            <Badge size="sm" variant="light" color="yellow" radius="sm" leftSection={<IconClock size={12} />}>
                               Request Sent
                             </Badge>
                           </Group>
@@ -263,7 +263,7 @@ export default function FriendsPage() {
                         {u.friendshipStatus === 'pending_received' && (
                           <Group justify="flex-end" gap={6} wrap="nowrap">
                             <Button
-                              size="xs"
+                              size="sm"
                               color="green"
                               loading={isLoading}
                               onClick={() => u.friendshipId && handleAcceptRequest(u.friendshipId)}
@@ -275,7 +275,7 @@ export default function FriendsPage() {
 
                         {u.friendshipStatus === 'accepted' && (
                           <Group justify="flex-end" gap={6} wrap="nowrap">
-                            <Badge size="xs" variant="light" color="green" radius="sm" leftSection={<IconUserCheck size={10} />}>
+                            <Badge size="sm" variant="light" color="green" radius="sm" leftSection={<IconUserCheck size={12} />}>
                               Friends
                             </Badge>
                           </Group>

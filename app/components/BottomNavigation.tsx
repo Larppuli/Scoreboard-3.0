@@ -23,7 +23,8 @@ export function BottomNav() {
   return (
     <Paper 
       shadow="md" 
-      p="xs" 
+      p="xs"
+      pb='xl' 
       withBorder 
       style={{ 
         position: 'fixed', 
@@ -52,7 +53,7 @@ export function BottomNav() {
               }}
             >
               <Icon style={{ width: rem(22), height: rem(22) }} stroke={isActive ? 2.5 : 1.5} />
-              <Text size="xs" mt={2} fw={isActive ? 600 : 400}>
+              <Text size="s" mt={2} fw={isActive ? 600 : 400}>
                 {item.label}
               </Text>
             </UnstyledButton>
