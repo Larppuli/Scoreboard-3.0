@@ -1,11 +1,11 @@
-// components/BottomNav.tsx
 'use client';
-import { usePathname, useRouter } from 'next/navigation';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Paper, Group, UnstyledButton, Text, rem } from '@mantine/core';
 import { IconDashboard, IconBallFootball, IconNewSection, IconUser } from '@tabler/icons-react';
 
 export function BottomNav() {
-  const router = useRouter();
   const pathname = usePathname();
 
   // Hide the navigation bar on auth pages
@@ -24,7 +24,6 @@ export function BottomNav() {
     <Paper 
       shadow="md" 
       p="xs"
-      pb='xl' 
       withBorder 
       style={{ 
         position: 'fixed', 
@@ -32,7 +31,8 @@ export function BottomNav() {
         left: 0, 
         right: 0, 
         zIndex: 100,
-        borderRadius: 0 
+        borderRadius: 0,
+        paddingBottom: 'calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom, 0px))',
       }}
     >
       <Group justify="space-around" wrap="nowrap">
@@ -43,7 +43,9 @@ export function BottomNav() {
           return (
             <UnstyledButton
               key={item.key}
-              onClick={() => router.push(item.path)}
+              component={Link}
+              href={item.path}
+              prefetch={true}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
