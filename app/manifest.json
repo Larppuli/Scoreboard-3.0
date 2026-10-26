@@ -1,0 +1,10 @@
+{
+    "name": "Poikainscore",
+    "short_name": "Poikainscore",
+    "theme_color": "#1a1b1e",
+    "background_color": "#1a1b1e",
+    "display": "standalone",
+    "start_url": "/",
+    "scope": "/",
+    "orientation": "portrait"
+}
