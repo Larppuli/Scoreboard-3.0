@@ -10,6 +10,11 @@ import { BottomNav } from '@/app/components/BottomNavigation';
 export const metadata = {
   title: 'Poikainscore 3.0',
   description: 'Kovaa ajoa ja tiukkaa peliä',
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/favicon.ico',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

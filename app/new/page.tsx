@@ -115,7 +115,7 @@ export default function NewGamePage() {
         setSportOptions(sportsList);
       } catch (err) {
         console.error('Failed to load initial data', err);
-        notifications.show({ color: 'red', title: 'Error', message: 'Failed to load initial form data.' });
+        notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to load initial form data.' });
       } finally {
         setLoading(false);
       }
@@ -132,7 +132,7 @@ export default function NewGamePage() {
   const handleGetLocation = () => {
     if (cannotEdit) return;
     if (!navigator.geolocation) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Geolocation is not supported by your browser.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Geolocation is not supported by your browser.' });
       return;
     }
 
@@ -144,12 +144,12 @@ export default function NewGamePage() {
         form.setFieldValue('location', { lat, lng });
         form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         setGettingLocation(false);
-        notifications.show({ color: 'green', title: 'Success', message: 'Location acquired successfully!' });
+        notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Location acquired successfully!' });
       },
       (error) => {
         console.error('Geolocation error:', error);
         setGettingLocation(false);
-        notifications.show({ color: 'red', title: 'Error', message: 'Unable to retrieve your location.' });
+        notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Unable to retrieve your location.' });
       },
       { enableHighAccuracy: true }
     );
@@ -160,14 +160,14 @@ export default function NewGamePage() {
     form.setFieldValue('location', { lat, lng });
     form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
     setMapModalOpened(false);
-    notifications.show({ color: 'green', title: 'Success', message: 'Location pinned from map!' });
+    notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Location pinned from map!' });
   };
 
   const handleSubmit = form.onSubmit(async (values) => {
     if (!currentUser || !activeSeason) return;
 
     if (cannotEdit) {
-      notifications.show({ color: 'red', title: 'Access Denied', message: 'You do not have the required permissions to add games.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Access Denied', message: 'You do not have the required permissions to add games.' });
       return;
     }
 
@@ -200,11 +200,11 @@ export default function NewGamePage() {
       };
 
       await setDoc(gameRef, newGame);
-      notifications.show({ color: 'green', title: 'Success', message: 'Game logged successfully!' });
+      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Game logged successfully!' });
       router.push('/dashboard');
     } catch (err) {
       console.error('Failed to create game', err);
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to save game.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to save game.' });
     } finally {
       setSubmitting(false);
     }

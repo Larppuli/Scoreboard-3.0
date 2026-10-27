@@ -7,7 +7,7 @@ import {
   ThemeIcon, Box 
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
@@ -52,7 +52,7 @@ export default function FriendsPage() {
         });
         setFriendships(friendshipList);
       } catch (err) {
-        notifications.show({ color: 'red', title: 'Error', message: 'Failed to load users or friendships' });
+        notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to load users or friendships' });
       } finally {
         setLoading(false);
       }
@@ -111,9 +111,9 @@ export default function FriendsPage() {
       await setDoc(friendshipRef, newFriendship);
       
       setFriendships((prev) => [...prev, { id: friendshipRef.id, ...newFriendship }]);
-      notifications.show({ color: 'green', title: 'Success', message: 'Friend request sent!' });
+      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Friend request sent!' });
     } catch (err) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to send friend request' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to send friend request' });
     } finally {
       setActionLoadingId(null);
     }
@@ -128,9 +128,9 @@ export default function FriendsPage() {
       setFriendships((prev) =>
         prev.map((f) => (f.id === friendshipId ? { ...f, status: 'accepted' } : f))
       );
-      notifications.show({ color: 'green', title: 'Success', message: 'Friend request accepted!' });
+      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Friend request accepted!' });
     } catch (err) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to accept request' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to accept request' });
     } finally {
       setActionLoadingId(null);
     }

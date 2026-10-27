@@ -102,9 +102,9 @@ export default function ProfilePage() {
       await setDoc(friendshipRef, { status: 'accepted' }, { merge: true });
 
       setPendingRequests((prev) => prev.filter((req) => req.id !== friendshipId));
-      notifications.show({ color: 'green', title: 'Success', message: 'Friend request accepted!' });
+      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Friend request accepted!' });
     } catch (err) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to accept request' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to accept request' });
     } finally {
       setActionLoadingId(null);
     }
@@ -114,11 +114,11 @@ export default function ProfilePage() {
     setLoggingOut(true);
     try {
       await signOut(auth);
-      notifications.show({ color: 'blue', title: 'Logged Out', message: 'Successfully logged out.' });
+      notifications.show({ color: 'blue', mt: 70, title: 'Logged Out', message: 'Successfully logged out.' });
       router.push('/login');
     } catch (err) {
       console.error('Failed to sign out', err);
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to log out.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to log out.' });
       setLoggingOut(false);
     }
   };
