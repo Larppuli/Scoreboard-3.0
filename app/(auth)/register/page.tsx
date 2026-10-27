@@ -14,6 +14,7 @@ import { useState } from 'react';
 export default function RegisterPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
   
   const form = useForm({
     initialValues: { name: '', email: '', password: '' },
@@ -27,7 +28,8 @@ export default function RegisterPage() {
   const handleSubmit = form.onSubmit(async (values) => {
   setLoading(true);
   try {
-    const usersRef = collection(db, 'users');
+    const collectionName = environment === 'development' ? 'users_dev' : 'users';
+    const usersRef = collection(db, collectionName);
     const q = query(usersRef, where('displayName', '==', values.name.trim()));
     const querySnapshot = await getDocs(q);
 

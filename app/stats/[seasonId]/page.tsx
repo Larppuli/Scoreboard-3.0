@@ -507,15 +507,17 @@ export default function SeasonDetailPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchSeasonData() {
       if (!seasonId) return;
 
       try {
         const [seasonSnap, usersSnap, gamesSnap] = await Promise.all([
-          getDoc(doc(db, 'seasons', seasonId)),
-          getDocs(collection(db, 'users')),
-          getDocs(query(collection(db, 'games'), where('seasonId', '==', seasonId)))
+          getDoc(doc(db, environment === 'development' ? 'seasons_dev' : 'seasons', seasonId)),
+          getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users')),
+          getDocs(query(collection(db, environment === 'development' ? 'games_dev' : 'games'), where('seasonId', '==', seasonId)))
         ]);
 
         if (seasonSnap.exists()) {

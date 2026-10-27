@@ -25,12 +25,14 @@ export default function DashboardLandingPage() {
   const [pendingReceived, setPendingReceived] = useState<(Friendship & { senderUser?: User })[]>([]);
   const [pendingSent, setPendingSent] = useState<(Friendship & { receiverUser?: User })[]>([]);
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchDashboardData() {
       if (!currentUser) return;
       try {
         // 1. Fetch users for name mapping
-        const usersSnap = await getDocs(collection(db, 'users'));
+        const usersSnap = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
         const uMap = new Map<string, string>();
         const userObjMap = new Map<string, User>();
         usersSnap.forEach((docSnap) => {
@@ -42,7 +44,7 @@ export default function DashboardLandingPage() {
         setUserMap(uMap);
 
         // 2. Fetch active season
-        const seasonsSnap = await getDocs(collection(db, 'seasons'));
+        const seasonsSnap = await getDocs(collection(db, environment === 'development' ? 'seasons_dev' : 'seasons'));
         let foundActive: (Season & { id: string }) | null = null;
         seasonsSnap.forEach((docSnap) => {
           const data = docSnap.data() as Season;
@@ -53,7 +55,7 @@ export default function DashboardLandingPage() {
         setActiveSeason(foundActive);
 
         // 3. Fetch recent games
-        const gamesRef = collection(db, 'games');
+        const gamesRef = collection(db, environment === 'development' ? 'games_dev' : 'games');
         const gamesQuery = query(gamesRef, orderBy('date', 'desc'), limit(5));
         const gamesSnap = await getDocs(gamesQuery);
         const fetchedGames: (GameDoc & { id: string })[] = [];
@@ -63,7 +65,7 @@ export default function DashboardLandingPage() {
         setRecentGames(fetchedGames);
 
         // 4. Fetch friend requests (received & sent)
-        const friendshipsSnap = await getDocs(collection(db, 'friendships'));
+        const friendshipsSnap = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
         const received: (Friendship & { senderUser?: User })[] = [];
         const sent: (Friendship & { receiverUser?: User })[] = [];
 

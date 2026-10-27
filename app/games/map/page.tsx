@@ -33,12 +33,14 @@ export default function GamesMapPage() {
   const [userMap, setUserMap] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchMapData() {
       try {
         const [gamesSnap, usersSnap] = await Promise.all([
-          getDocs(collection(db, 'games')),
-          getDocs(collection(db, 'users'))
+          getDocs(collection(db, environment === 'development' ? 'games_dev' : 'games')),
+          getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'))
         ]);
 
         const uMap = new Map<string, string>();

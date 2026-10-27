@@ -35,6 +35,8 @@ export default function NewGamePage() {
   const [mapModalOpened, setMapModalOpened] = useState(false);
   const [userPermissions, setUserPermissions] = useState({ canEdit: false, isAdmin: false });
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   const form = useForm({
     initialValues: {
       sport: '',
@@ -67,7 +69,7 @@ export default function NewGamePage() {
           });
         }
 
-        const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
+        const friendshipsSnapshot = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
         const friendIds: string[] = [];
         
         friendshipsSnapshot.forEach((docSnap) => {
@@ -81,7 +83,7 @@ export default function NewGamePage() {
           }
         });
 
-        const usersSnapshot = await getDocs(collection(db, 'users'));
+        const usersSnapshot = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
         const friendList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
           const userData = docSnap.data() as any;
@@ -91,7 +93,7 @@ export default function NewGamePage() {
         });
         setFriends(friendList);
 
-        const seasonsRef = collection(db, 'seasons');
+        const seasonsRef = collection(db, environment === 'development' ? 'seasons_dev' : 'seasons');
         const q = query(seasonsRef, where('status', '==', 'active'));
         const seasonSnapshot = await getDocs(q);
 
@@ -103,7 +105,7 @@ export default function NewGamePage() {
         });
         setActiveSeason(foundSeason);
 
-        const sportsSnapshot = await getDocs(collection(db, 'sports'));
+        const sportsSnapshot = await getDocs(collection(db, environment === 'development' ? 'sports_dev' : 'sports'));
         const sportsList: string[] = [];
         sportsSnapshot.forEach((docSnap) => {
           const data = docSnap.data();
@@ -187,7 +189,7 @@ export default function NewGamePage() {
         });
       }
 
-      const gameRef = doc(collection(db, 'games'));
+      const gameRef = doc(collection(db, environment === 'development' ? 'games_dev' : 'games'));
       const newGame: GameDoc = {
         sport: formattedSport,
         date: Timestamp.fromDate(new Date(values.date)),

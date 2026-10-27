@@ -54,17 +54,24 @@ export async function GET(request: Request) {
       }
     }
 
-    // STEP 2: CREATE NEW SEASON
+    // STEP 2: CREATE NEW SEASON IN BOTH SEASONS AND SEASONS_DEV
     const newSeasonData = previousEndDate 
       ? createNextHalfYearSeason(previousEndDate)
       : createSeason(new Date());
 
-    const newSeasonRef = await addDoc(collection(db, 'seasons'), newSeasonData);
+    const [newSeasonRef, newDevSeasonRef] = await Promise.all([
+      addDoc(collection(db, 'seasons'), newSeasonData),
+      addDoc(collection(db, 'seasons_dev'), newSeasonData),
+    ]);
 
     return NextResponse.json({
       success: true,
       closedSeasons: closedSeasonsInfo,
-      newSeason: { id: newSeasonRef.id, ...newSeasonData },
+      newSeason: { 
+        id: newSeasonRef.id, 
+        devId: newDevSeasonRef.id,
+        ...newSeasonData 
+      },
     });
 
   } catch (error: any) {

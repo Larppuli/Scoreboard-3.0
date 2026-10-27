@@ -5,11 +5,11 @@ import {
   Avatar, Indicator, Modal, Table, ThemeIcon, Box, Badge, Loader, Center 
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { 
   IconUsers, IconBell, IconLogout, IconMedal, 
-  IconTrophy, IconUserCheck, IconUserX, IconUser 
+  IconTrophy, IconUserCheck, IconUser 
 } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
 import { db, auth } from '@/lib/firebase/client';
@@ -27,13 +27,15 @@ export default function ProfilePage() {
   const [loadingData, setLoadingData] = useState(true);
   const [podiumCounts, setPodiumCounts] = useState({ first: 0, second: 0, third: 0 });
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchData() {
       if (!user) return;
       try {
         // Fetch friendships & users
-        const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
-        const usersSnapshot = await getDocs(collection(db, 'users'));
+        const friendshipsSnapshot = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
+        const usersSnapshot = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
 
         const usersMap = new Map<string, User>();
         usersSnapshot.forEach((docSnap) => {
@@ -54,7 +56,7 @@ export default function ProfilePage() {
         setPendingRequests(requests);
 
         // Fetch seasons to calculate 1st, 2nd, and 3rd place finishes
-        const seasonsSnapshot = await getDocs(collection(db, 'seasons'));
+        const seasonsSnapshot = await getDocs(collection(db, environment === 'development' ? 'seasons_dev' : 'seasons'));
         let firstCount = 0;
         let secondCount = 0;
         let thirdCount = 0;

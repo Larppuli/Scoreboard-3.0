@@ -13,7 +13,7 @@ import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
 import { 
   IconSearch, IconUserPlus, IconUserCheck, 
-  IconClock, IconArrowLeft, IconUsers, IconUserX 
+  IconClock, IconArrowLeft, IconUsers
 } from '@tabler/icons-react';
 import { Friendship, FriendshipDoc, User, UserWithFriendshipStatus } from '@/app/types';
 
@@ -27,12 +27,14 @@ export default function FriendsPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchData() {
       if (!currentUser) return;
       try {
         // Fetch all users
-        const usersSnapshot = await getDocs(collection(db, 'users'));
+        const usersSnapshot = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
         const userList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
           if (docSnap.id !== currentUser.id) {
@@ -42,7 +44,7 @@ export default function FriendsPage() {
         setUsers(userList);
 
         // Fetch friendships
-        const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
+        const friendshipsSnapshot = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
         const friendshipList: Friendship[] = [];
         friendshipsSnapshot.forEach((docSnap) => {
           const data = docSnap.data() as FriendshipDoc;
@@ -101,7 +103,7 @@ export default function FriendsPage() {
     if (!currentUser) return;
     setActionLoadingId(targetUserId);
     try {
-      const friendshipRef = doc(collection(db, 'friendships'));
+      const friendshipRef = doc(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
       const newFriendship: FriendshipDoc = {
         senderId: currentUser.id,
         receiverId: targetUserId,

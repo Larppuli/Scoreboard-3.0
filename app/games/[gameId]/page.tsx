@@ -43,6 +43,8 @@ export default function EditGamePage() {
   const [isSeasonClosed, setIsSeasonClosed] = useState(false);
   const [userPermissions, setUserPermissions] = useState({ canEdit: false, canDelete: false, isAdmin: false });
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   const form = useForm({
     initialValues: {
       sport: '',
@@ -99,7 +101,7 @@ export default function EditGamePage() {
           }
         }
 
-        const friendshipsSnapshot = await getDocs(collection(db, 'friendships'));
+        const friendshipsSnapshot = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
         const friendIds: string[] = [];
         
         friendshipsSnapshot.forEach((docSnap) => {
@@ -113,7 +115,7 @@ export default function EditGamePage() {
           }
         });
 
-        const usersSnapshot = await getDocs(collection(db, 'users'));
+        const usersSnapshot = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
         const friendList: User[] = [];
         usersSnapshot.forEach((docSnap) => {
           const userData = docSnap.data() as any;
@@ -123,7 +125,7 @@ export default function EditGamePage() {
         });
         setFriends(friendList);
 
-        const sportsSnapshot = await getDocs(collection(db, 'sports'));
+        const sportsSnapshot = await getDocs(collection(db, environment === 'development' ? 'sports_dev' : 'sports'));
         const sportsList: string[] = [];
         sportsSnapshot.forEach((docSnap) => {
           const data = docSnap.data();

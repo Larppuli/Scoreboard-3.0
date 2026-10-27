@@ -119,10 +119,12 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
   const [userNames, setUserNames] = useState<Record<string, string>>({});
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchSeasons() {
       try {
-        const seasonsRef = collection(db, 'seasons');
+        const seasonsRef = collection(db, environment === 'development' ? 'seasons_dev' : 'seasons');
         const q = query(seasonsRef, orderBy('startDate', 'desc'));
         const snapshot = await getDocs(q);
 

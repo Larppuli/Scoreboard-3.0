@@ -28,6 +28,8 @@ export default function AdminPanelPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function verifyAdminAndFetchUsers() {
       if (!user) {
@@ -36,7 +38,7 @@ export default function AdminPanelPage() {
       }
 
       try {
-        const userDocRef = doc(db, 'users', user.id);
+        const userDocRef = doc(db, environment === 'development' ? 'users_dev' : 'users', user.id);
         const userSnap = await getDoc(userDocRef);
         const data = userSnap.data() as Record<string, any> | undefined;
 
@@ -45,7 +47,7 @@ export default function AdminPanelPage() {
           setCurrentUserData(userData);
 
           if (userData.isAdmin) {
-            const usersRef = collection(db, 'users');
+            const usersRef = collection(db, environment === 'development' ? 'users_dev' : 'users');
             const snapshot = await getDocs(usersRef);
             const usersList: UserDoc[] = [];
             snapshot.forEach((docSnap) => {
