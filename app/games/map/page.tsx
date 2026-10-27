@@ -7,7 +7,20 @@ import { GameDoc, User } from '@/app/types';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import 'leaflet/dist/leaflet.css';
-import type * as LeafletType from 'leaflet';
+import L from 'leaflet';
+
+// Fix Leaflet marker icon issue globally to match MapPicker
+const DefaultIcon = L.icon({
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+L.Marker.prototype.options.icon = DefaultIcon;
 
 const MapContainer = dynamic(() => import('react-leaflet').then((mod) => mod.MapContainer), { ssr: false });
 const TileLayer = dynamic(() => import('react-leaflet').then((mod) => mod.TileLayer), { ssr: false });
@@ -19,25 +32,6 @@ export default function GamesMapPage() {
   const [games, setGames] = useState<(GameDoc & { id: string })[]>([]);
   const [userMap, setUserMap] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [isMounted, setIsMounted] = useState(false);
-  const [customIcon, setCustomIcon] = useState<LeafletType.Icon | undefined>(undefined);
-
-  useEffect(() => {
-    setIsMounted(true);
-    import('leaflet').then((L) => {
-      setCustomIcon(
-        L.icon({
-          iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-          iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-          shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-          iconSize: [25, 41],
-          iconAnchor: [12, 41],
-          popupAnchor: [1, -34],
-          shadowSize: [41, 41],
-        })
-      );
-    });
-  }, []);
 
   useEffect(() => {
     async function fetchMapData() {
@@ -69,7 +63,7 @@ export default function GamesMapPage() {
     fetchMapData();
   }, []);
 
-  if (!isMounted || loading) {
+  if (loading) {
     return (
       <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
@@ -107,9 +101,8 @@ export default function GamesMapPage() {
         zoomControl={true}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.stadiamaps.com/" target="_blank">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png"
-          maxZoom={19}
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {validGames.map((game) => {
           const dateStr = game.date?.toDate ? game.date.toDate().toLocaleDateString() : 'N/A';
@@ -119,7 +112,6 @@ export default function GamesMapPage() {
             <Marker 
               key={game.id} 
               position={[game.location.lat, game.location.lng]}
-              {...(customIcon ? { icon: customIcon } : {})}
             >
               <Popup>
                 <div style={{ minWidth: '160px', cursor: 'pointer' }} onClick={() => router.push(`/games/${game.id}`)}>

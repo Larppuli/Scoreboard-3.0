@@ -11,9 +11,9 @@ export const metadata = {
   title: 'Poikainscore 3.0',
   description: 'Kovaa ajoa ja tiukkaa peliä',
   icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/favicon.ico',
+    icon: '/favicon.svg',
+    shortcut: '/favicon.svg',
+    apple: '/favicon.svg',
   },
   appleWebApp: {
     capable: true,
