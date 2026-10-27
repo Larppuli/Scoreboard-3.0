@@ -215,7 +215,7 @@ export default function FriendsPage() {
                 <Table.Tr>
                   <Table.Td colSpan={2} align="center">
                     <Text c="dimmed" py="xl" size="md">
-                      No players found matching "{searchQuery}"
+                      No players found
                     </Text>
                   </Table.Td>
                 </Table.Tr>
