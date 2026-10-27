@@ -20,7 +20,7 @@ import { db } from '@/lib/firebase/client';
 import { Season, PodiumRow } from '@/app/types';
 import { useRouter } from 'next/navigation';
 import { SeasonCard } from '@/app/components/SeasonCard';
-import { IconTrophy, IconLaurelWreath2, IconLaurelWreath3 } from '@tabler/icons-react';
+import { IconTrophy, IconLaurelWreath2, IconLaurelWreath3, IconCalendarStats, IconMedal } from '@tabler/icons-react';
 
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -212,13 +212,30 @@ export default function StatsPage() {
         </div>
       </Group>
 
-      <Tabs defaultValue="seasons" mt="xl">
-        <Tabs.List>
-          <Tabs.Tab fz={18} value="seasons">Seasons</Tabs.Tab>
-          <Tabs.Tab fz={18} value="podium">Podium Statistics</Tabs.Tab>
+      {/* Content Tabs matching the Season detail page single-line layout */}
+      <Tabs defaultValue="seasons" variant="outline" mt="xl">
+        <Tabs.List mb="lg">
+          <Tabs.Tab 
+            value="seasons" 
+            leftSection={<IconCalendarStats size={16} />}
+            fw={600}
+            px="xs"
+            style={{ flex: 1 }}
+          >
+            Seasons ({seasons.length})
+          </Tabs.Tab>
+          <Tabs.Tab 
+            value="podium" 
+            leftSection={<IconMedal size={16} style={{ color: '#ffd43b' }} />}
+            fw={600}
+            px="xs"
+            style={{ flex: 1 }}
+          >
+            Podium Statistics
+          </Tabs.Tab>
         </Tabs.List>
 
-        <Tabs.Panel value="seasons" pt="xl">
+        <Tabs.Panel value="seasons">
           {seasons.length === 0 ? (
             <Text c="dimmed" ta="center" py={60} size="lg">
               No seasons found in the database.
@@ -262,7 +279,7 @@ export default function StatsPage() {
           )}
         </Tabs.Panel>
 
-        <Tabs.Panel value="podium" pt="xl">
+        <Tabs.Panel value="podium">
           {closedSeasons.length === 0 ? (
             <Text c="dimmed" ta="center" py={60} size="lg">
               No closed seasons to compute podium statistics from.

@@ -83,6 +83,7 @@ export interface SeasonDoc {
   pointsConfig: {
     game: GamePointsConfig;
   };
+  comments?: Comment[];
 }
 
 export type Season = WithId<SeasonDoc>;
@@ -106,6 +107,13 @@ export type PodiumRow = {
   silver: number;
   bronze: number;
   total: number;
+};
+
+export type Comment = {
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: Timestamp;
 };
 
 /** Doc id in the `standings` subcollection is the userId. */

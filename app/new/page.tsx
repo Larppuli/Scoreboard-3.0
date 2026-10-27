@@ -282,6 +282,7 @@ export default function NewGamePage() {
               disabled={cannotEdit}
               leftSection={<IconBallFootball size={18} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
+              comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             />
 
             <DateInput
@@ -304,6 +305,7 @@ export default function NewGamePage() {
               clearable
               disabled={cannotEdit}
               {...form.getInputProps('participantIds')}
+              comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             />
 
             <Select
@@ -315,6 +317,7 @@ export default function NewGamePage() {
               disabled={cannotEdit || form.values.participantIds.length === 0}
               leftSection={<IconTrophy size={18} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
+              comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             />
 
             {/* GPS Location Box & Map Picker Trigger */}

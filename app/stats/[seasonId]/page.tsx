@@ -1,21 +1,24 @@
 // app/stats/[seasonId]/page.tsx
 'use client';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, arrayUnion } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   Container, Title, Text, Stack, Group, 
   Badge, Loader, Center, Card, ThemeIcon, 
-  Button, Tabs, Box, SimpleGrid, Progress, Divider
+  Button, Tabs, Box, SimpleGrid, Progress, Divider,
+  Textarea, Avatar, Paper
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { doc, getDoc, collection, getDocs, query, where, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { Season, GameDoc, User, PlayerStats } from '@/app/types';
+import { useAuth } from '@/lib/firebase/AuthProvider';
+import { Season, GameDoc, User, PlayerStats, Comment } from '@/app/types';
 import { 
   IconArrowLeft, IconTrophy, IconBallFootball, 
   IconClock, IconCalendar, IconChevronRight,
-  IconChartBar, IconCalendarStats, IconUsers, IconFlame
+  IconChartBar, IconCalendarStats, IconUsers, IconFlame,
+  IconMessage, IconSend
 } from '@tabler/icons-react';
 
 function formatDate(timestamp: any): string {
@@ -26,12 +29,146 @@ function formatDate(timestamp: any): string {
   }) : 'N/A';
 }
 
-function deductDate(timestamp: any): string {
-  return timestamp?.toDate ? timestamp.toDate().toLocaleDateString(undefined, {
+function formatCommentDate(timestamp: any): string {
+  if (!timestamp?.toDate) return 'Just now';
+  return timestamp.toDate().toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
-    year: 'numeric'
-  }) : 'N/A';
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+// ---------------------------------------------------------------------------
+// SeasonComments Component
+// ---------------------------------------------------------------------------
+interface SeasonCommentsProps {
+  seasonId: string;
+  comments?: Comment[];
+  onCommentAdded: (newComment: Comment) => void;
+}
+
+function SeasonComments({ seasonId, comments = [], onCommentAdded }: SeasonCommentsProps) {
+  const { user: currentUser } = useAuth();
+  const [commentText, setCommentText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmitComment = async () => {
+    if (!commentText.trim() || !currentUser) return;
+
+    setSubmitting(true);
+    try {
+      const newComment: Comment = {
+        userId: currentUser.id,
+        userName: currentUser.displayName || 'Anonymous Player',
+        text: commentText.trim(),
+        createdAt: Timestamp.now(),
+      };
+
+      const seasonRef = doc(db, 'seasons', seasonId);
+      await updateDoc(seasonRef, {
+        comments: arrayUnion(newComment)
+      });
+
+      onCommentAdded(newComment);
+      setCommentText('');
+
+      notifications.show({
+        title: 'Comment posted',
+        message: 'Your comment has been added to this season.',
+        color: 'green',
+      });
+    } catch (err) {
+      console.error('Failed to post comment', err);
+      notifications.show({
+        title: 'Error',
+        message: 'Failed to post comment. Please try again.',
+        color: 'red',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Stack gap="lg">
+      {/* Comment Input Card */}
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        bg="var(--mantine-color-dark-8)"
+        style={{ borderColor: 'var(--mantine-color-dark-5)' }}
+      >
+        <Stack gap="xs">
+          <Text size="sm" fw={700} c="white">
+            Leave a Comment
+          </Text>
+          <Textarea
+            placeholder="Share your thoughts on this season..."
+            value={commentText}
+            onChange={(e) => setCommentText(e.currentTarget.value)}
+            minRows={2}
+            autosize
+            maxRows={4}
+            bg="var(--mantine-color-dark-9)"
+          />
+          <Group justify="flex-end">
+            <Button
+              leftSection={<IconSend size={14} />}
+              size="xs"
+              color="blue"
+              loading={submitting}
+              disabled={!commentText.trim()}
+              onClick={handleSubmitComment}
+            >
+              Post Comment
+            </Button>
+          </Group>
+        </Stack>
+      </Paper>
+
+      {/* Comments List */}
+      <Stack gap="xs">
+        {comments.length === 0 ? (
+          <Text c="dimmed" ta="center" py="xl" size="md">
+            No comments yet. Be the first to leave one!
+          </Text>
+        ) : (
+          comments
+            .slice()
+            .reverse() // Display newest first
+            .map((comment, index) => (
+              <Card
+                key={index}
+                withBorder
+                padding="sm"
+                radius="md"
+                bg="var(--mantine-color-dark-8)"
+                style={{ borderColor: 'var(--mantine-color-dark-5)' }}
+              >
+                <Group justify="space-between" align="flex-start" mb={4}>
+                  <Group gap="xs">
+                    <Avatar size="xs" radius="xl" color="blue">
+                      {comment.userName?.charAt(0) || '?'}
+                    </Avatar>
+                    <Text size="sm" fw={700} c="white">
+                      {comment.userName}
+                    </Text>
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    {formatCommentDate(comment.createdAt)}
+                  </Text>
+                </Group>
+                <Text size="sm" c="gray.3" pl={32}>
+                  {comment.text}
+                </Text>
+              </Card>
+            ))
+        )}
+      </Stack>
+    </Stack>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -118,12 +255,6 @@ function LeagueTable({ leagueTable }: LeagueTableProps) {
               cursor: 'default',
             }}
           >
-            <style jsx>{`
-              .lt-row:hover {
-                background-color: rgba(255, 255, 255, 0.03);
-              }
-            `}</style>
-
             {/* Position with zone bar */}
             <Group gap={5} wrap="nowrap" w={28}>
               <Box w={3} h={16} bg={zoneColor} style={{ borderRadius: 2, flexShrink: 0 }} />
@@ -145,7 +276,7 @@ function LeagueTable({ leagueTable }: LeagueTableProps) {
               </Text>
             </Group>
 
-            {/* Played - hidden on very small screens */}
+            {/* Played */}
             <Text size="sm" c="dimmed" ta="center" w={30} visibleFrom="xs">
               {row.played}
             </Text>
@@ -160,7 +291,7 @@ function LeagueTable({ leagueTable }: LeagueTableProps) {
               {row.losses}
             </Text>
 
-            {/* Points - emphasized like Flashscore's Pts column */}
+            {/* Points */}
             <Box w={40} ta="center">
               <Text
                 size="sm"
@@ -197,7 +328,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
     return null;
   }
 
-  // --- Sports breakdown ---
   const sportsCount: Record<string, number> = {};
   seasonGames.forEach((g) => {
     const sport = g.sport || 'Unknown';
@@ -206,7 +336,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
   const sportsBreakdown = Object.entries(sportsCount).sort((a, b) => b[1] - a[1]);
   const totalGames = seasonGames.length;
 
-  // --- Days with a recorded game (unique calendar days) ---
   const uniqueDays = new Set<string>();
   seasonGames.forEach((g) => {
     if (g.date?.toDate) {
@@ -214,14 +343,12 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
     }
   });
 
-  // --- Average players per game ---
   const totalParticipantSlots = seasonGames.reduce(
     (sum, g) => sum + (g.participants?.length || 0),
     0
   );
   const avgPlayersPerGame = totalGames > 0 ? totalParticipantSlots / totalGames : 0;
 
-  // --- Win percentages, sorted for a compact leaderboard ---
   const winPctList = leagueTable
     .map((p) => ({
       ...p,
@@ -249,7 +376,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
         </Text>
       </Group>
 
-      {/* Top summary stats */}
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm" mb="lg">
         <StatTile
           icon={<IconBallFootball size={16} />}
@@ -281,7 +407,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
       <Divider color="var(--mantine-color-dark-5)" mb="lg" />
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
-        {/* Sports breakdown */}
         <div>
           <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
             Sports Played
@@ -302,7 +427,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
           </Stack>
         </div>
 
-        {/* Win percentage leaderboard */}
         <div>
           <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8} style={{ letterSpacing: '0.4px' }}>
             Win Percentage
@@ -333,7 +457,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
   );
 }
 
-// Small reusable stat tile used inside SeasonInfoBox
 function StatTile({
   icon,
   label,
@@ -383,7 +506,6 @@ export default function SeasonDetailPage() {
   const [seasonGames, setSeasonGames] = useState<(GameDoc & { id: string })[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [closing, setClosing] = useState(false);
 
   useEffect(() => {
     async function fetchSeasonData() {
@@ -422,7 +544,6 @@ export default function SeasonDetailPage() {
     fetchSeasonData();
   }, [seasonId]);
 
-  // --- Calculate Standings Table ---
   const userMap = new Map(users.map((u) => [u.id, u.displayName || 'Unknown']));
   const statsMap: Record<string, PlayerStats> = {};
   
@@ -440,7 +561,6 @@ export default function SeasonDetailPage() {
   const isClosed = season?.status === 'closed';
 
   if (isClosed && season?.standings && Array.isArray(season.standings)) {
-    // Use snapshot from DB if closed
     season.standings.forEach((entry: any) => {
       const pId = entry.userId;
       statsMap[pId] = {
@@ -453,7 +573,6 @@ export default function SeasonDetailPage() {
       };
     });
   } else {
-    // Dynamic calculation for active season
     const baseWinPoints = season?.pointsConfig?.game?.winnerBase ?? 3;
     const baseLosePoints = season?.pointsConfig?.game?.loserBase ?? 2;
 
@@ -508,7 +627,15 @@ export default function SeasonDetailPage() {
       day: 'numeric',
       year: 'numeric'
     });
-  }
+  };
+
+  const handleCommentAdded = (newComment: Comment) => {
+    if (!season) return;
+    setSeason({
+      ...season,
+      comments: [...(season.comments || []), newComment],
+    });
+  };
 
   if (loading) {
     return (
@@ -533,6 +660,7 @@ export default function SeasonDetailPage() {
 
   const championName = season.winnerId ? userMap.get(season.winnerId) : null;
   const isActive = season.status === 'active';
+  const commentsCount = season.comments?.length || 0;
 
   return (
     <Container size="lg" my={30} pb={80} pt={70}>
@@ -597,7 +725,6 @@ export default function SeasonDetailPage() {
             </div>
           </Group>
 
-          {/* Champion Display if closed */}
           {!isActive && (
             <Box 
               p="sm" 
@@ -633,6 +760,8 @@ export default function SeasonDetailPage() {
             value="table" 
             leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
             fw={600}
+            px="xs"
+            style={{ flex: 1 }}
           >
             League Table
           </Tabs.Tab>
@@ -640,8 +769,19 @@ export default function SeasonDetailPage() {
             value="games" 
             leftSection={<IconBallFootball size={16} />}
             fw={600}
+            px="xs"
+            style={{ flex: 1 }}
           >
             Games ({seasonGames.length})
+          </Tabs.Tab>
+          <Tabs.Tab 
+            value="comments" 
+            leftSection={<IconMessage size={16} />}
+            fw={600}
+            px="xs"
+            style={{ flex: 1 }}
+          >
+            Comments ({commentsCount})
           </Tabs.Tab>
         </Tabs.List>
 
@@ -672,15 +812,8 @@ export default function SeasonDetailPage() {
                       cursor: 'pointer',
                       transition: 'border-color 0.15s ease'
                     }}
-                    className="game-row-card"
                     onClick={() => router.push(`/games/${game.id}`)}
                   >
-                    <style jsx>{`
-                      .game-row-card:hover {
-                        border-color: var(--mantine-color-blue-6);
-                      }
-                    `}</style>
-
                     <Group justify="space-between" align="center">
                       <Group gap="sm">
                         <ThemeIcon color="blue" variant="light" size={32} radius="md">
@@ -709,6 +842,14 @@ export default function SeasonDetailPage() {
               })}
             </Stack>
           )}
+        </Tabs.Panel>
+
+        <Tabs.Panel value="comments">
+          <SeasonComments 
+            seasonId={seasonId} 
+            comments={season.comments} 
+            onCommentAdded={handleCommentAdded} 
+          />
         </Tabs.Panel>
       </Tabs>
     </Container>

@@ -78,7 +78,7 @@ export default function EditGamePage() {
 
         const gameSnap = await getDoc(doc(db, 'games', gameId));
         if (!gameSnap.exists()) {
-          notifications.show({ color: 'red', title: 'Error', message: 'Game not found.' });
+          notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Game not found.' });
           router.push('/games/new');
           return;
         }
@@ -146,7 +146,7 @@ export default function EditGamePage() {
 
       } catch (err) {
         console.error('Failed to load game details', err);
-        notifications.show({ color: 'red', title: 'Error', message: 'Failed to load game data.' });
+        notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to load game data.' });
       } finally {
         setLoading(false);
       }
@@ -164,7 +164,7 @@ export default function EditGamePage() {
   const handleGetLocation = () => {
     if (cannotEdit) return;
     if (!navigator.geolocation) {
-      notifications.show({ color: 'red', title: 'Error', message: 'Geolocation is not supported.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Geolocation is not supported.' });
       return;
     }
 
@@ -176,11 +176,11 @@ export default function EditGamePage() {
         form.setFieldValue('location', { lat, lng });
         form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         setGettingLocation(false);
-        notifications.show({ color: 'green', title: 'Success', message: 'Location acquired via GPS!' });
+        notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Location acquired via GPS!' });
       },
       () => {
         setGettingLocation(false);
-        notifications.show({ color: 'red', title: 'Error', message: 'Unable to retrieve location.' });
+        notifications.show({ color: 'red', mt: 70,  title: 'Error', message: 'Unable to retrieve location.' });
       },
       { enableHighAccuracy: true }
     );
@@ -191,14 +191,14 @@ export default function EditGamePage() {
     form.setFieldValue('location', { lat, lng });
     form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
     setMapModalOpened(false);
-    notifications.show({ color: 'green', title: 'Success', message: 'Location selected from map!' });
+    notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Location selected from map!' });
   };
 
   const handleSubmit = form.onSubmit(async (values) => {
     if (!currentUser || !gameId) return;
 
     if (cannotEdit) {
-      notifications.show({ color: 'red', title: 'Access Denied', message: 'You do not have permission to edit games or the season is closed.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Access Denied', message: 'You do not have permission to edit games or the season is closed.' });
       return;
     }
 
@@ -228,11 +228,11 @@ export default function EditGamePage() {
         winnerId: values.winnerId,
       }, { merge: true });
 
-      notifications.show({ color: 'green', title: 'Success', message: 'Game updated successfully!' });
+      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Game updated successfully!' });
       router.back();
     } catch (err) {
       console.error('Failed to update game', err);
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to update game.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to update game.' });
     } finally {
       setSubmitting(false);
     }
@@ -240,7 +240,7 @@ export default function EditGamePage() {
 
   const handleDeleteGame = async () => {
     if (cannotDelete) {
-      notifications.show({ color: 'red', title: 'Access Denied', message: 'You do not have permission to delete games or the season is closed.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Access Denied', message: 'You do not have permission to delete games or the season is closed.' });
       setDeleteModalOpened(false);
       return;
     }
@@ -248,11 +248,11 @@ export default function EditGamePage() {
     setDeleting(true);
     try {
       await deleteDoc(doc(db, 'games', gameId));
-      notifications.show({ color: 'blue', title: 'Deleted', message: 'Game removed successfully.' });
+      notifications.show({ color: 'blue', mt: 70, title: 'Deleted', message: 'Game removed successfully.' });
       router.back();
     } catch (err) {
       console.error('Failed to delete game', err);
-      notifications.show({ color: 'red', title: 'Error', message: 'Failed to delete game.' });
+      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to delete game.' });
     } finally {
       setDeleting(false);
       setDeleteModalOpened(false);
@@ -355,6 +355,7 @@ export default function EditGamePage() {
               leftSection={<IconBallFootball size={18} color="var(--mantine-color-blue-4)" />}
               disabled={cannotEdit}
               {...form.getInputProps('sport')}
+              comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             />
 
             <DateInput
@@ -377,6 +378,7 @@ export default function EditGamePage() {
               clearable
               disabled={cannotEdit}
               {...form.getInputProps('participantIds')}
+              comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             />
 
             <Select
@@ -388,6 +390,7 @@ export default function EditGamePage() {
               disabled={cannotEdit || form.values.participantIds.length === 0}
               leftSection={<IconTrophy size={18} style={{ color: '#ffd43b' }} />}
               {...form.getInputProps('winnerId')}
+              comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             />
 
             <Box 
