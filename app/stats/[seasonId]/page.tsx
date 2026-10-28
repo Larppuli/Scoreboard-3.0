@@ -2,6 +2,7 @@
 'use client';
 import { Timestamp, arrayUnion } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
+import { SeasonWinOdds } from '@/app/components/SeasonWinOdds';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   Container, Title, Text, Stack, Group, 
@@ -757,39 +758,106 @@ export default function SeasonDetailPage() {
 
       {/* Content Tabs */}
       <Tabs defaultValue="table" variant="outline">
-        <Tabs.List mb="lg">
+      <Tabs.List 
+          mb="lg" 
+          style={{ 
+            display: 'flex', 
+            flexWrap: 'nowrap', 
+            width: '100%',
+            backgroundColor: 'var(--mantine-color-dark-8)',
+            padding: 4,
+            borderRadius: 8,
+            border: '1px solid var(--mantine-color-dark-5)',
+          }}
+        >
           <Tabs.Tab 
             value="table" 
-            leftSection={<IconTrophy size={16} style={{ color: '#ffd43b' }} />}
-            fw={600}
-            px="xs"
-            style={{ flex: 1 }}
+            leftSection={<IconTrophy size={14} style={{ color: '#ffd43b', flexShrink: 0 }} />}
+            fw={700}
+            px={4}
+            py={6}
+            style={{ 
+              flex: '1 1 0%', 
+              minWidth: 0, 
+              fontSize: 'clamp(10px, 2.5vw, 13px)',
+              justifyContent: 'center'
+            }}
           >
-            League Table
+            <Text component="span" truncate style={{ fontSize: 'inherit', fontWeight: 'inherit' }}>
+              Table
+            </Text>
           </Tabs.Tab>
+
+          <Tabs.Tab 
+            value="odds" 
+            leftSection={<IconFlame size={14} style={{ color: '#40c057', flexShrink: 0 }} />}
+            fw={700}
+            px={4}
+            py={6}
+            style={{ 
+              flex: '1 1 0%', 
+              minWidth: 0, 
+              fontSize: 'clamp(10px, 2.5vw, 13px)',
+              justifyContent: 'center'
+            }}
+          >
+            <Text component="span" truncate style={{ fontSize: 'inherit', fontWeight: 'inherit' }}>
+              Odds
+            </Text>
+          </Tabs.Tab>
+
           <Tabs.Tab 
             value="games" 
-            leftSection={<IconBallFootball size={16} />}
-            fw={600}
-            px="xs"
-            style={{ flex: 1 }}
+            leftSection={<IconBallFootball size={14} style={{ flexShrink: 0 }} />}
+            fw={700}
+            px={4}
+            py={6}
+            style={{ 
+              flex: '1 1 0%', 
+              minWidth: 0, 
+              fontSize: 'clamp(10px, 2.5vw, 13px)',
+              justifyContent: 'center'
+            }}
           >
-            Games ({seasonGames.length})
+            <Text component="span" truncate style={{ fontSize: 'inherit', fontWeight: 'inherit' }}>
+              Games ({seasonGames.length})
+            </Text>
           </Tabs.Tab>
+
           <Tabs.Tab 
             value="comments" 
-            leftSection={<IconMessage size={16} />}
-            fw={600}
-            px="xs"
-            style={{ flex: 1 }}
+            leftSection={<IconMessage size={14} style={{ flexShrink: 0 }} />}
+            fw={700}
+            px={4}
+            py={6}
+            style={{ 
+              flex: '1 1 0%', 
+              minWidth: 0, 
+              fontSize: 'clamp(10px, 2.5vw, 13px)',
+              justifyContent: 'center'
+            }}
           >
-            Comments ({commentsCount})
+            <Text component="span" truncate style={{ fontSize: 'inherit', fontWeight: 'inherit' }}>
+              Chat ({commentsCount})
+            </Text>
           </Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="table">
           <LeagueTable leagueTable={leagueTable} />
           <SeasonInfoBox seasonGames={seasonGames} leagueTable={leagueTable} />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="odds">
+          <Tabs.Panel value="odds">
+            <SeasonWinOdds 
+              leagueTable={leagueTable} 
+              seasonGames={seasonGames} 
+              isActive={isActive} 
+              startDate={season?.startDate}
+              endDate={season?.endDate} 
+            />
+          </Tabs.Panel>
         </Tabs.Panel>
 
         <Tabs.Panel value="games">

@@ -116,6 +116,14 @@ export type Comment = {
   createdAt: Timestamp;
 };
 
+export interface SeasonWinOddsProps {
+  leagueTable: PlayerStats[];
+  seasonGames: (GameDoc & { id: string })[];
+  isActive: boolean;
+  startDate?: any;
+  endDate?: any;
+}
+
 /** Doc id in the `standings` subcollection is the userId. */
 export type SeasonStanding = WithId<SeasonStandingDoc>;
 
