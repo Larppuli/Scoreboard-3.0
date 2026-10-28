@@ -10,6 +10,8 @@ import { UserDoc } from '@/app/types';
 
 const PUBLIC_ROUTES = ['/login', '/register'];
 
+const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
 type UserWithId = UserDoc & { id: string };
 
 interface AuthContextType {
@@ -37,7 +39,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (currentUser) {
         try {
-          const userDocRef = doc(db, 'users', currentUser.uid);
+          const collectionName = environment === 'development' ? 'users_dev' : 'users';
+          const userDocRef = doc(db, collectionName, currentUser.uid);
           const userSnap = await getDoc(userDocRef);
 
           if (userSnap.exists()) {
