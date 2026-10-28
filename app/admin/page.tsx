@@ -72,7 +72,7 @@ export default function AdminPanelPage() {
   const handlePermissionToggle = async (userId: string, field: 'canEdit' | 'canDelete', currentValue: boolean) => {
     setActionLoading(userId);
     try {
-      const userRef = doc(db, 'users', userId);
+      const userRef = doc(db, environment === 'development' ? 'users_dev' : 'users', userId);
       const updatePayload = {
         [`permissions.${field}`]: !currentValue
       };

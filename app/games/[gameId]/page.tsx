@@ -67,7 +67,7 @@ export default function EditGamePage() {
       if (!currentUser || !gameId) return;
       try {
         // Fetch current user document to evaluate permissions
-        const userDocRef = doc(db, 'users', currentUser.id);
+        const userDocRef = doc(db, environment === 'development' ? 'users_dev' : 'users', currentUser.id);
         const userSnap = await getDoc(userDocRef);
         if (userSnap.exists()) {
           const uData = userSnap.data();
@@ -78,7 +78,7 @@ export default function EditGamePage() {
           });
         }
 
-        const gameSnap = await getDoc(doc(db, 'games', gameId));
+        const gameSnap = await getDoc(doc(db, environment === 'development' ? 'games_dev' : 'games', gameId));
         if (!gameSnap.exists()) {
           notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Game not found.' });
           router.push('/games/new');
@@ -91,7 +91,7 @@ export default function EditGamePage() {
         // Check whether the season this game belongs to is closed
         if ((gData as any).seasonId) {
           try {
-            const seasonSnap = await getDoc(doc(db, 'seasons', (gData as any).seasonId));
+            const seasonSnap = await getDoc(doc(db, environment === 'development' ? 'seasons_dev' : 'seasons', (gData as any).seasonId));
             if (seasonSnap.exists()) {
               const seasonData = seasonSnap.data() as any;
               setIsSeasonClosed(seasonData.status === 'closed');
@@ -166,7 +166,7 @@ export default function EditGamePage() {
   const handleGetLocation = () => {
     if (cannotEdit) return;
     if (!navigator.geolocation) {
-      notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Geolocation is not supported.' });
+      notifications.show({ autoClose: 4000, color: 'red', mt: 70, title: 'Error', message: 'Geolocation is not supported.' });
       return;
     }
 
@@ -178,11 +178,11 @@ export default function EditGamePage() {
         form.setFieldValue('location', { lat, lng });
         form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         setGettingLocation(false);
-        notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Location acquired via GPS!' });
+        notifications.show({ autoClose: 4000, color: 'green', mt: 70, title: 'Success', message: 'Location acquired via GPS!' });
       },
       () => {
         setGettingLocation(false);
-        notifications.show({ color: 'red', mt: 70,  title: 'Error', message: 'Unable to retrieve location.' });
+        notifications.show({ autoClose: 4000, color: 'red', mt: 70, title: 'Error', message: 'Unable to retrieve location.' });
       },
       { enableHighAccuracy: true }
     );
@@ -211,7 +211,7 @@ export default function EditGamePage() {
       const formattedSport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
 
       const sportDocId = formattedSport.toLowerCase().replace(/\s+/g, '-');
-      const sportDocRef = doc(db, 'sports', sportDocId);
+      const sportDocRef = doc(db, environment === 'development' ? 'sports_dev' : 'sports', sportDocId);
       const sportSnap = await getDoc(sportDocRef);
 
       if (!sportSnap.exists()) {
@@ -221,7 +221,7 @@ export default function EditGamePage() {
         });
       }
 
-      const gameRef = doc(db, 'games', gameId);
+      const gameRef = doc(db, environment === 'development' ? 'games_dev' : 'games', gameId);
       await setDoc(gameRef, {
         sport: formattedSport,
         date: Timestamp.fromDate(values.date),
@@ -249,7 +249,7 @@ export default function EditGamePage() {
 
     setDeleting(true);
     try {
-      await deleteDoc(doc(db, 'games', gameId));
+      await deleteDoc(doc(db, environment === 'development' ? 'games_dev' : 'games', gameId));
       notifications.show({ color: 'blue', mt: 70, title: 'Deleted', message: 'Game removed successfully.' });
       router.back();
     } catch (err) {

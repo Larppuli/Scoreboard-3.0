@@ -59,7 +59,7 @@ export default function NewGamePage() {
       if (!currentUser) return;
       try {
         // Fetch current user document to verify permissions
-        const userDocRef = doc(db, 'users', currentUser.id);
+        const userDocRef = doc(db, environment === 'development' ? 'users_dev' : 'users', currentUser.id);
         const userSnap = await getDoc(userDocRef);
         if (userSnap.exists()) {
           const uData = userSnap.data();
@@ -146,12 +146,12 @@ export default function NewGamePage() {
         form.setFieldValue('location', { lat, lng });
         form.setFieldValue('locationText', `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
         setGettingLocation(false);
-        notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Location acquired successfully!' });
+        notifications.show({ autoClose: 4000, color: 'green', mt: 70, title: 'Success', message: 'Location acquired successfully!' });
       },
       (error) => {
         console.error('Geolocation error:', error);
         setGettingLocation(false);
-        notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Unable to retrieve your location.' });
+        notifications.show({ autoClose: 4000, color: 'red', mt: 70, title: 'Error', message: 'Unable to retrieve your location.' });
       },
       { enableHighAccuracy: true }
     );
@@ -179,7 +179,7 @@ export default function NewGamePage() {
       const formattedSport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
 
       const sportDocId = formattedSport.toLowerCase().replace(/\s+/g, '-');
-      const sportDocRef = doc(db, 'sports', sportDocId);
+      const sportDocRef = doc(db, environment === 'development' ? 'sports_dev' : 'sports', sportDocId);
       const sportSnap = await getDoc(sportDocRef);
 
       if (!sportSnap.exists()) {

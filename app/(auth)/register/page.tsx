@@ -63,12 +63,10 @@ export default function RegisterPage() {
       createdAt: serverTimestamp() as any,
     };
 
-    await setDoc(doc(db, 'users', cred.user.uid), newUser);
+    await setDoc(doc(db, collectionName, cred.user.uid), newUser);
     
-    // ❌ REMOVED: router.push('/dashboard');
-    // AuthProvider will automatically redirect to /dashboard once Firebase Auth updates!
   } catch (err: any) {
-    setLoading(false); // Reset loading state on error
+    setLoading(false); 
     let message = 'Please try again later.';
     if (err.code === 'auth/email-already-in-use') message = 'This email is already registered.';
     

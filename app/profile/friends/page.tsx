@@ -124,7 +124,7 @@ export default function FriendsPage() {
   const handleAcceptRequest = async (friendshipId: string) => {
     setActionLoadingId(friendshipId);
     try {
-      const friendshipRef = doc(db, 'friendships', friendshipId);
+      const friendshipRef = doc(db, environment === 'development' ? 'friendships_dev' : 'friendships', friendshipId);
       await setDoc(friendshipRef, { status: 'accepted' }, { merge: true });
 
       setFriendships((prev) =>
