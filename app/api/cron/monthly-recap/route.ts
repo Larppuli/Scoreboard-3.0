@@ -1,7 +1,7 @@
 // app/api/cron/monthly-recap/route.ts
 import { NextResponse } from 'next/server';
 import { Timestamp } from 'firebase-admin/firestore';
-import { adminDb } from '@/lib/firebase/firebase-admin';
+import { getAdminDb } from '@/lib/firebase/firebase-admin';
 import { generateMonthlySummary } from '@/lib/utils/ai';
 import { sendMonthlyRecapEmail } from '@/lib/utils/email';
 
@@ -12,14 +12,14 @@ export async function GET(request: Request) {
   }
 
   try {
+    const db = getAdminDb(); // <--- initialize/get admin db safely at runtime
     const recipientEmails = ['lauri.talvitie@hotmail.com'];
 
-    // 3. Fetch past month's games
     const now = new Date();
     const startOfPastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const endOfPastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
 
-    const gamesSnapshot = await adminDb
+    const gamesSnapshot = await db
       .collection('games')
       .where('createdAt', '>=', Timestamp.fromDate(startOfPastMonth))
       .where('createdAt', '<=', Timestamp.fromDate(endOfPastMonth))
@@ -31,11 +31,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ message: 'No games played last month to summarize' }, { status: 200 });
     }
 
-    // 4. Generate AI summary
     const monthName = startOfPastMonth.toLocaleString('default', { month: 'long' });
     const summaryText = await generateMonthlySummary(monthName, pastMonthGames);
 
-    // 5. Wrap text into HTML and send email
     const emailHtml = `
       <div style="font-family: sans-serif; background-color: #111; color: #eee; padding: 24px; border-radius: 8px;">
         <h1 style="color: #14d68f; margin-top: 0;">🏆 ${monthName} League Recap (Test)</h1>
