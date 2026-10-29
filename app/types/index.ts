@@ -116,6 +116,16 @@ export type Comment = {
   createdAt: Timestamp;
 };
 
+export interface SeasonCommentsProps {
+  seasonId: string;
+  comments?: Comment[];
+  onCommentAdded: (newComment: Comment) => void;
+}
+
+export interface LeagueTableProps {
+  leagueTable: PlayerStats[];
+}
+
 export interface SeasonWinOddsProps {
   leagueTable: PlayerStats[];
   seasonGames: (GameDoc & { id: string })[];

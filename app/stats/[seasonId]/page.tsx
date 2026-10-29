@@ -1,6 +1,5 @@
 // app/stats/[seasonId]/page.tsx
 'use client';
-import { Timestamp, arrayUnion } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { SeasonWinOdds } from '@/app/components/SeasonWinOdds';
 import { useParams, useRouter } from 'next/navigation';
@@ -8,18 +7,17 @@ import {
   Container, Title, Text, Stack, Group, 
   Badge, Loader, Center, Card, ThemeIcon, 
   Button, Tabs, Box, SimpleGrid, Progress, Divider,
-  Textarea, Avatar, Paper
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { doc, getDoc, collection, getDocs, query, where, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { useAuth } from '@/lib/firebase/AuthProvider';
 import { Season, GameDoc, User, PlayerStats, Comment } from '@/app/types';
+import { LeagueTable } from '@/app/components/Leaguetable';
+import { SeasonComments } from '@/app/components/SeasonComments';
 import { 
   IconArrowLeft, IconTrophy, IconBallFootball, 
   IconClock, IconCalendar, IconChevronRight,
   IconChartBar, IconCalendarStats, IconUsers, IconFlame,
-  IconMessage, IconSend
+  IconMessage
 } from '@tabler/icons-react';
 
 function formatDate(timestamp: any): string {
@@ -28,292 +26,6 @@ function formatDate(timestamp: any): string {
     day: 'numeric',
     year: 'numeric'
   }) : 'N/A';
-}
-
-function formatCommentDate(timestamp: any): string {
-  if (!timestamp?.toDate) return 'Just now';
-  return timestamp.toDate().toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
-// ---------------------------------------------------------------------------
-// SeasonComments Component
-// ---------------------------------------------------------------------------
-interface SeasonCommentsProps {
-  seasonId: string;
-  comments?: Comment[];
-  onCommentAdded: (newComment: Comment) => void;
-}
-
-function SeasonComments({ seasonId, comments = [], onCommentAdded }: SeasonCommentsProps) {
-  const { user: currentUser } = useAuth();
-  const [commentText, setCommentText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmitComment = async () => {
-    if (!commentText.trim() || !currentUser) return;
-
-    setSubmitting(true);
-    try {
-      const newComment: Comment = {
-        userId: currentUser.id,
-        userName: currentUser.displayName || 'Anonymous Player',
-        text: commentText.trim(),
-        createdAt: Timestamp.now(),
-      };
-
-      const seasonRef = doc(db, 'seasons', seasonId);
-      await updateDoc(seasonRef, {
-        comments: arrayUnion(newComment)
-      });
-
-      onCommentAdded(newComment);
-      setCommentText('');
-
-      notifications.show({
-        title: 'Comment posted',
-        message: 'Your comment has been added to this season.',
-        color: 'green',
-      });
-    } catch (err) {
-      console.error('Failed to post comment', err);
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to post comment. Please try again.',
-        color: 'red',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <Stack gap="lg">
-      {/* Comment Input Card */}
-      <Paper
-        withBorder
-        p="md"
-        radius="md"
-        bg="var(--mantine-color-dark-8)"
-        style={{ borderColor: 'var(--mantine-color-dark-5)' }}
-      >
-        <Stack gap="xs">
-          <Text size="sm" fw={700} c="white">
-            Leave a Comment
-          </Text>
-          <Textarea
-            placeholder="Share your thoughts on this season..."
-            value={commentText}
-            onChange={(e) => setCommentText(e.currentTarget.value)}
-            minRows={2}
-            autosize
-            maxRows={4}
-            bg="var(--mantine-color-dark-9)"
-          />
-          <Group justify="flex-end">
-            <Button
-              leftSection={<IconSend size={14} />}
-              size="xs"
-              color="blue"
-              loading={submitting}
-              disabled={!commentText.trim()}
-              onClick={handleSubmitComment}
-            >
-              Post Comment
-            </Button>
-          </Group>
-        </Stack>
-      </Paper>
-
-      {/* Comments List */}
-      <Stack gap="xs">
-        {comments.length === 0 ? (
-          <Text c="dimmed" ta="center" py="xl" size="md">
-            No comments yet. Be the first to leave one!
-          </Text>
-        ) : (
-          comments
-            .slice()
-            .reverse() // Display newest first
-            .map((comment, index) => (
-              <Card
-                key={index}
-                withBorder
-                padding="sm"
-                radius="md"
-                bg="var(--mantine-color-dark-8)"
-                style={{ borderColor: 'var(--mantine-color-dark-5)' }}
-              >
-                <Group justify="space-between" align="flex-start" mb={4}>
-                  <Group gap="xs">
-                    <Avatar size="xs" radius="xl" color="blue">
-                      {comment.userName?.charAt(0) || '?'}
-                    </Avatar>
-                    <Text size="sm" fw={700} c="white">
-                      {comment.userName}
-                    </Text>
-                  </Group>
-                  <Text size="xs" c="dimmed">
-                    {formatCommentDate(comment.createdAt)}
-                  </Text>
-                </Group>
-                <Text size="sm" c="gray.3" pl={32}>
-                  {comment.text}
-                </Text>
-              </Card>
-            ))
-        )}
-      </Stack>
-    </Stack>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// LeagueTable
-// ---------------------------------------------------------------------------
-interface LeagueTableProps {
-  leagueTable: PlayerStats[];
-}
-
-function LeagueTable({ leagueTable }: LeagueTableProps) {
-  if (leagueTable.length === 0) {
-    return (
-      <Text c="dimmed" ta="center" py="xl" size="md">
-        No games recorded in this season yet.
-      </Text>
-    );
-  }
-
-  return (
-    <Box
-      style={{
-        borderRadius: 8,
-        overflow: 'hidden',
-        border: '1px solid var(--mantine-color-dark-5)',
-        backgroundColor: '#1a1d21',
-      }}
-    >
-      {/* Header row */}
-      <Group
-        gap={0}
-        wrap="nowrap"
-        px="sm"
-        py={8}
-        style={{
-          borderBottom: '1px solid var(--mantine-color-dark-5)',
-          backgroundColor: '#15171a',
-        }}
-      >
-        <Box w={28} />
-        <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ flex: 1, letterSpacing: '0.4px' }}>
-          Player
-        </Text>
-        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30} visibleFrom="xs">
-          P
-        </Text>
-        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
-          W
-        </Text>
-        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
-          L
-        </Text>
-        <Text
-          size="xs"
-          fw={700}
-          c="dimmed"
-          tt="uppercase"
-          ta="center"
-          w={40}
-          style={{ letterSpacing: '0.4px' }}
-        >
-          Pts
-        </Text>
-      </Group>
-
-      {/* Rows */}
-      {leagueTable.map((row, index) => {
-        const isFirst = index === 0;
-        const zoneColor =
-          index === 0 ? '#ffd43b' : index === 1 ? '#adb5bd' : index === 2 ? '#e8590c' : 'transparent';
-
-        return (
-          <Group
-            key={row.id}
-            gap={0}
-            wrap="nowrap"
-            px="sm"
-            py={7}
-            className="lt-row"
-            style={{
-              borderBottom:
-                index === leagueTable.length - 1 ? 'none' : '1px solid var(--mantine-color-dark-6)',
-              backgroundColor: isFirst ? 'rgba(250, 176, 5, 0.05)' : 'transparent',
-              transition: 'background-color 0.12s ease',
-              cursor: 'default',
-            }}
-          >
-            {/* Position with zone bar */}
-            <Group gap={5} wrap="nowrap" w={28}>
-              <Box w={3} h={16} bg={zoneColor} style={{ borderRadius: 2, flexShrink: 0 }} />
-              <Text size="sm" fw={700} c={isFirst ? '#ffd43b' : 'gray.5'}>
-                {index + 1}
-              </Text>
-            </Group>
-
-            {/* Name */}
-            <Group gap={6} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-              {isFirst && <IconTrophy size={14} style={{ color: '#ffd43b', flexShrink: 0 }} />}
-              <Text
-                size="sm"
-                fw={isFirst ? 700 : 500}
-                c={isFirst ? 'white' : 'gray.3'}
-                truncate
-              >
-                {row.name}
-              </Text>
-            </Group>
-
-            {/* Played */}
-            <Text size="sm" c="dimmed" ta="center" w={30} visibleFrom="xs">
-              {row.played}
-            </Text>
-
-            {/* Wins */}
-            <Text size="sm" fw={600} c="green.5" ta="center" w={30}>
-              {row.wins}
-            </Text>
-
-            {/* Losses */}
-            <Text size="sm" c="dimmed" ta="center" w={30}>
-              {row.losses}
-            </Text>
-
-            {/* Points */}
-            <Box w={40} ta="center">
-              <Text
-                size="sm"
-                fw={800}
-                c={isFirst ? '#ffd43b' : 'white'}
-                style={{
-                  display: 'inline-block',
-                  minWidth: 24,
-                  padding: '2px 4px',
-                  borderRadius: 4,
-                  backgroundColor: isFirst ? 'rgba(250, 176, 5, 0.12)' : 'rgba(255, 255, 255, 0.04)',
-                }}
-              >
-                {row.points}
-              </Text>
-            </Box>
-          </Group>
-        );
-      })}
-    </Box>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -457,7 +169,6 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
     </Card>
   );
 }
-
 function StatTile({
   icon,
   label,
