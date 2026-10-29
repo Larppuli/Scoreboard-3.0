@@ -572,57 +572,70 @@ export default function SeasonDetailPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="games">
-          {seasonGames.length === 0 ? (
-            <Text c="dimmed" ta="center" py="xl" size="md">
-              No games played in this season yet.
-            </Text>
-          ) : (
-            <Stack gap="xs">
-              {seasonGames.map((game) => {
-                const winnerName = userMap.get(game.winnerId);
+          {(() => {
+            // Sort games by date in descending order (newest first)
+            const sortedGames = [...seasonGames].sort((a, b) => {
+              const getTime = (d: any) => {
+                if (!d) return 0;
+                if (typeof d.toDate === 'function') return d.toDate().getTime();
+                if (d instanceof Date) return d.getTime();
+                return new Date(d).getTime() || 0;
+              };
+              return getTime(b.date) - getTime(a.date);
+            });
 
-                return (
-                  <Card 
-                    key={game.id} 
-                    withBorder 
-                    padding="sm" 
-                    radius="md"
-                    bg="var(--mantine-color-dark-8)"
-                    style={{ 
-                      borderColor: 'var(--mantine-color-dark-5)', 
-                      cursor: 'pointer',
-                      transition: 'border-color 0.15s ease'
-                    }}
-                    onClick={() => router.push(`/games/${game.id}`)}
-                  >
-                    <Group justify="space-between" align="center">
-                      <Group gap="sm">
-                        <ThemeIcon color="blue" variant="light" size={32} radius="md">
-                          <IconBallFootball size={16} />
-                        </ThemeIcon>
-                        <div>
-                          <Text fw={700} size="sm" c="white">{game.sport}</Text>
-                          <Text c="dimmed" size="xs">
-                            {formatDate(game.date)} • {game.participants?.length || 0} players
-                          </Text>
-                        </div>
-                      </Group>
+            return sortedGames.length === 0 ? (
+              <Text c="dimmed" ta="center" py="xl" size="md">
+                No games played in this season yet.
+              </Text>
+            ) : (
+              <Stack gap="xs">
+                {sortedGames.map((game) => {
+                  const winnerName = userMap.get(game.winnerId);
 
-                      <Group gap="xs">
-                        <Group gap={4}>
-                          <IconTrophy size={14} style={{ color: '#ffd43b' }} />
-                          <Text size="sm" fw={600} c="yellow.4">
-                            {winnerName || 'Unknown'}
-                          </Text>
+                  return (
+                    <Card 
+                      key={game.id} 
+                      withBorder 
+                      padding="sm" 
+                      radius="md"
+                      bg="var(--mantine-color-dark-8)"
+                      style={{ 
+                        borderColor: 'var(--mantine-color-dark-5)', 
+                        cursor: 'pointer',
+                        transition: 'border-color 0.15s ease'
+                      }}
+                      onClick={() => router.push(`/games/${game.id}`)}
+                    >
+                      <Group justify="space-between" align="center">
+                        <Group gap="sm">
+                          <ThemeIcon color="blue" variant="light" size={32} radius="md">
+                            <IconBallFootball size={16} />
+                          </ThemeIcon>
+                          <div>
+                            <Text fw={700} size="sm" c="white">{game.sport}</Text>
+                            <Text c="dimmed" size="xs">
+                              {formatDate(game.date)} • {game.participants?.length || 0} players
+                            </Text>
+                          </div>
                         </Group>
-                        <IconChevronRight size={14} color="var(--mantine-color-dimmed)" />
+
+                        <Group gap="xs">
+                          <Group gap={4}>
+                            <IconTrophy size={14} style={{ color: '#ffd43b' }} />
+                            <Text size="sm" fw={600} c="yellow.4">
+                              {winnerName || 'Unknown'}
+                            </Text>
+                          </Group>
+                          <IconChevronRight size={14} color="var(--mantine-color-dimmed)" />
+                        </Group>
                       </Group>
-                    </Group>
-                  </Card>
-                );
-              })}
-            </Stack>
-          )}
+                    </Card>
+                  );
+                })}
+              </Stack>
+            );
+          })()}
         </Tabs.Panel>
 
         <Tabs.Panel value="comments">
