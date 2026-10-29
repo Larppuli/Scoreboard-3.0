@@ -62,6 +62,15 @@ export default function EditGamePage() {
     },
   });
 
+  // Safe date converter helper
+  function toJsDate(value: any): Date {
+    if (!value) return new Date();
+    if (value instanceof Date) return value;
+    if (typeof value.toDate === 'function') return value.toDate();
+    const parsed = new Date(value);
+    return isNaN(parsed.getTime()) ? new Date() : parsed;
+  }
+
   useEffect(() => {
     async function fetchGameAndInitialData() {
       if (!currentUser || !gameId) return;
@@ -221,10 +230,10 @@ export default function EditGamePage() {
         });
       }
 
-      const gameRef = doc(db, environment === 'development' ? 'games_dev' : 'games', gameId);
+    const gameRef = doc(db, environment === 'development' ? 'games_dev' : 'games', gameId);
       await setDoc(gameRef, {
         sport: formattedSport,
-        date: Timestamp.fromDate(values.date),
+        date: Timestamp.fromDate(toJsDate(values.date)), // <--- wrapped with toJsDate
         location: values.location,
         participants: values.participantIds,
         winnerId: values.winnerId,
