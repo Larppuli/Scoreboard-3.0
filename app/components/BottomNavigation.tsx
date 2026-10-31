@@ -17,7 +17,8 @@ export function BottomNav() {
     { label: 'Dashboard', icon: IconDashboard, path: '/dashboard', key: 1 },
     { label: 'Stats', icon: IconBallFootball, path: '/stats', key: 2 },
     { label: 'New', icon: IconNewSection, path: '/new', key: 3 },
-    { label: 'Profile', icon: IconUser, path: '/profile', key: 4 },
+    { label: 'Bets', icon: IconUser, path: '/bets', key: 4 },
+    { label: 'Profile', icon: IconUser, path: '/profile', key: 5 }
   ];
 
   return (

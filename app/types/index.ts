@@ -42,6 +42,8 @@ export interface UserDoc {
   permissions: UserPermissions;
   pushTokens: string[];
   createdAt: Timestamp;
+  balanceCents: number;
+  lockedCents: number;
 }
 
 export type User = WithId<UserDoc>;
@@ -229,4 +231,62 @@ export type UserWithFriendshipStatus = User & {
 export interface AuthContextType {
   user: User | null;
   loading: boolean;
+}
+
+
+export interface CalculatedOdds {
+  id: string;
+  label: string;
+  odds: number;
+  probability: number;
+}
+
+// ---------------------------------------------------------------------------
+// Odds
+// ---------------------------------------------------------------------------
+
+export interface OddsCalculationOptions {
+  /** Bayesian smoothing factor for sample-size regression (default: 5) */
+  K?: number;
+  /** Softmax temperature controlling favorite/underdog odds spread (default: 0.5) */
+  temperature?: number;
+  /** House vigorish margin multiplier, e.g. 0.92 for 8% margin (default: 0.92) */
+  margin?: number;
+  /** Min/Max decimal odds clamping boundaries */
+  minOdds?: number;
+  maxOdds?: number;
+  /** Optional custom labels map for player IDs */
+  entityLabels?: Record<string, string>;
+}
+
+export type BetStatus = 'active' | 'won' | 'lost';
+
+export interface PlacedBet {
+  id: string;
+  title: string;
+  category: string;
+  selectionLabel: string;
+  odds: number;
+  stakeCents: number;
+  status: BetStatus;
+  createdAt?: string | Date | any;
+}
+
+export interface BetPositionCardProps {
+  positionId: string;
+  title: string;
+  category: string;
+  games: GameDoc[];
+  userBalanceCents: number;
+  entityLabels?: Record<string, string>;
+  onPlaceBet?: (
+    positionId: string, 
+    optionId: string, 
+    stakeCents: number, 
+    placedBet: PlacedBet
+  ) => Promise<void> | void;
+}
+
+export interface PlacedBetCardProps {
+  bet: PlacedBet;
 }

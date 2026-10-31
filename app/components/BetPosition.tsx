@@ -1,0 +1,195 @@
+'use client';
+
+import { useState } from 'react';
+import { 
+  Card, Text, Group, Button, Stack, NumberInput, 
+  UnstyledButton, Paper, SimpleGrid, Badge, Collapse 
+} from '@mantine/core';
+import { IconTrophy, IconCheck } from '@tabler/icons-react';
+import { addDoc, collection, doc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase/client';
+import { useAuth } from '@/lib/firebase/AuthProvider';
+import { BetPositionCardProps, PlacedBet } from "@/app/types";
+import { calculateOdds } from "@/lib/utils/calculateOdds";
+
+const STAKES = [50, 100, 250, 500, 1000];
+
+const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || process.env.NODE_ENV;
+const BETS_COLLECTION = environment === 'development' ? 'bets_dev' : 'bets';
+const USERS_COLLECTION = environment === 'development' ? 'users_dev' : 'users';
+
+export function BetPositionCard({ 
+  positionId, 
+  title, 
+  category, 
+  games, 
+  userBalanceCents, 
+  entityLabels = {},
+  onPlaceBet 
+}: BetPositionCardProps) {
+  const { user } = useAuth();
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+  const [stake, setStake] = useState<number>(10);
+  const [loading, setLoading] = useState(false);
+
+  const options = calculateOdds(games, { entityLabels });
+  const selectedOption = options.find((o) => o.id === selectedOptionId);
+  const stakeCents = stake * 100;
+  const canAfford = stakeCents <= userBalanceCents && stake > 0;
+  const payout = selectedOption ? (stake * selectedOption.odds).toFixed(2) : '0.00';
+
+  const handleSubmit = async () => {
+    if (!selectedOption || !user?.id || !canAfford) return;
+    setLoading(true);
+
+    try {
+      const newBet: Omit<PlacedBet, 'id'> & {
+        userId: string;
+        positionId: string;
+        selectionId: string;
+        createdAt: any;
+      } = {
+        userId: user.id,
+        positionId,
+        title,
+        category,
+        selectionId: selectedOption.id,
+        selectionLabel: selectedOption.label,
+        odds: selectedOption.odds,
+        stakeCents,
+        status: 'active',
+        createdAt: serverTimestamp(),
+      };
+
+      // 1. Store bet document in Firestore
+      await addDoc(collection(db, BETS_COLLECTION), newBet);
+
+      // 2. Lock balance in Firestore user document
+      const userDocRef = doc(db, USERS_COLLECTION, user.id);
+      await updateDoc(userDocRef, {
+        balanceCents: increment(-stakeCents),
+        lockedCents: increment(stakeCents),
+      });
+
+      // 3. Trigger parent callback with fully defined placed bet object using calculated odds
+      if (onPlaceBet) {
+        await onPlaceBet(positionId, selectedOption.id, stakeCents, {
+          id: '', // Will be assigned or handled by parent state
+          title,
+          category,
+          selectionLabel: selectedOption.label,
+          odds: selectedOption.odds,
+          stakeCents,
+          status: 'active',
+          createdAt: new Date(),
+        });
+      }
+
+      setSelectedOptionId(null);
+    } catch (error) {
+      console.error('Failed to place bet:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Card withBorder p="lg" radius="lg" bg="dark.8" style={{ borderColor: 'var(--mantine-color-dark-5)' }}>
+      <Group justify="space-between" align="center" mb="sm">
+        <Group gap="sm" align="center">
+          <IconTrophy size={20} color="#14d68f" />
+          <Text fw={700} c="white" size="md">{title}</Text>
+        </Group>
+        <Badge variant="light" color="green" size="sm">{category}</Badge>
+      </Group>
+
+      {options.length === 0 ? (
+        <Text size="sm" c="dimmed" ta="center" py="md">No participants found.</Text>
+      ) : (
+        <SimpleGrid cols={{ base: 2, sm: 3, md: 3 }} spacing="sm">
+          {options.map((opt) => {
+            const isSelected = selectedOptionId === opt.id;
+            return (
+              <UnstyledButton
+                key={opt.id}
+                onClick={() => setSelectedOptionId(prev => prev === opt.id ? null : opt.id)}
+                py="sm"
+                px="md"
+                style={{
+                  borderRadius: '8px',
+                  border: isSelected ? '1.5px solid #14d68f' : '1px solid var(--mantine-color-dark-4)',
+                  backgroundColor: isSelected ? 'rgba(20, 214, 143, 0.15)' : 'var(--mantine-color-dark-7)',
+                  position: 'relative',
+                }}
+              >
+                {isSelected && <div style={{ position: 'absolute', top: 6, right: 6, color: '#14d68f' }}><IconCheck size={14} stroke={3} /></div>}
+                <Text size="sm" fw={600} c={isSelected ? 'white' : 'gray.2'} truncate pr={16}>{opt.label}</Text>
+                <Group justify="space-between" align="baseline" mt={4}>
+                  <Text size="xs" c="dimmed">{(opt.probability * 100).toFixed(0)}%</Text>
+                  <Text size="md" fw={800} c={isSelected ? '#14d68f' : 'yellow.4'} style={{ fontFamily: 'monospace' }}>
+                    {opt.odds.toFixed(2)}
+                  </Text>
+                </Group>
+              </UnstyledButton>
+            );
+          })}
+        </SimpleGrid>
+      )}
+
+      <Collapse expanded={!!selectedOption}>
+        {selectedOption && (
+          <Paper p="sm" radius="md" bg="dark.9" withBorder mt="md" style={{ borderColor: '#14d68f' }}>
+            <Stack gap="sm">
+              <Group justify="space-between" align="center">
+                <Text size="sm" fw={600} c="white">
+                  <span style={{ color: '#14d68f' }}>{selectedOption.label}</span> (@{selectedOption.odds.toFixed(2)})
+                </Text>
+                <Text fw={800} c="green.4" size="sm" style={{ fontFamily: 'monospace' }}>
+                  Return: €{payout}
+                </Text>
+              </Group>
+
+              <Group justify="space-between" align="center" gap="sm">
+                <Group gap={6}>
+                  {STAKES.map((amt) => (
+                    <Button
+                      key={amt}
+                      size="xs"
+                      variant={stake === amt ? 'filled' : 'outline'}
+                      color={stake === amt ? 'green' : 'dark'}
+                      onClick={() => setStake(amt)}
+                      radius="sm"
+                    >
+                      €{amt}
+                    </Button>
+                  ))}
+                </Group>
+
+                <NumberInput
+                  size="sm"
+                  min={1}
+                  value={stake}
+                  onChange={(val) => setStake(Number(val) || 0)}
+                  style={{ width: '90px' }}
+                  styles={{ input: { fontWeight: 700 } }}
+                />
+
+                <Button 
+                  color="green" 
+                  size="sm"
+                  fw={700}
+                  radius="sm"
+                  loading={loading}
+                  disabled={!canAfford}
+                  onClick={handleSubmit}
+                >
+                  {canAfford ? `Bet €${stake}` : 'No funds'}
+                </Button>
+              </Group>
+            </Stack>
+          </Paper>
+        )}
+      </Collapse>
+    </Card>
+  );
+}

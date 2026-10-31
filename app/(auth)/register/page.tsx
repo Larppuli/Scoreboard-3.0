@@ -60,6 +60,8 @@ export default function RegisterPage() {
         canDelete: false,
       },
       pushTokens: [],
+      balanceCents: 100000,
+      lockedCents: 0,
       createdAt: serverTimestamp() as any,
     };
 
