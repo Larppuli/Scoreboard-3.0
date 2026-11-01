@@ -286,3 +286,9 @@ export interface BetPositionCardProps {
 export interface PlacedBetCardProps {
   bet: PlacedBet;
 }
+
+export interface BankrollSummaryProps {
+  balanceCents: number;
+  lockedCents: number;
+  user: any; 
+}

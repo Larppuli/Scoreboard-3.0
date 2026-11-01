@@ -173,7 +173,7 @@ useEffect(() => {
   return (
     <Container size={680} my={30} pt={40} pb={80}>
       {/* WALLET BANNER */}
-      <UserBalanceSheet balanceCents={balanceCents} lockedCents={lockedCents} />
+      <UserBalanceSheet balanceCents={balanceCents} lockedCents={lockedCents} user={user} />
       {/* HEADER */}
       <Group justify="space-between" align="center" mb="lg">
       </Group>
