@@ -191,6 +191,7 @@ export default function NewGamePage() {
 
       const gameRef = doc(collection(db, environment === 'development' ? 'games_dev' : 'games'));
       const newGame: GameDoc = {
+        id: gameRef.id,
         sport: formattedSport,
         date: Timestamp.fromDate(new Date(values.date)),
         location: values.location,
