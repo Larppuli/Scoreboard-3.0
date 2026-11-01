@@ -202,7 +202,7 @@ useEffect(() => {
               <BetPositionCard 
                 season={currentSeason?.name}
                 positionId={`${currentSeason?.name.replace(/\s+/g, '-')}-mvp-overall`}
-                title={`Who will perform the best in ${currentSeason?.name}?`}
+                title={`Who will be the champion of ${currentSeason?.name}?`}
                 category="Futures"
                 disabled={endDateInDays !== null && endDateInDays <= 5}
                 endDate={currentSeason?.endDate}
