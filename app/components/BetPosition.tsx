@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { 
   Card, Text, Group, Button, Stack, NumberInput, 
-  UnstyledButton, Paper, SimpleGrid, Badge, Collapse 
+  UnstyledButton, Paper, SimpleGrid, Badge, Collapse, Alert 
 } from '@mantine/core';
-import { IconTrophy, IconCheck } from '@tabler/icons-react';
+import { IconTrophy, IconCheck, IconAlertCircle } from '@tabler/icons-react';
 import { addDoc, collection, doc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
@@ -21,8 +21,12 @@ const USERS_COLLECTION = environment === 'development' ? 'users_dev' : 'users';
 export function BetPositionCard({ 
   positionId, 
   title, 
+  season,
+  betPlaced,
   category, 
-  games, 
+  endDate,
+  games,
+  disabled, 
   userBalanceCents, 
   entityLabels = {},
   onPlaceBet 
@@ -32,7 +36,7 @@ export function BetPositionCard({
   const [stake, setStake] = useState<number>(10);
   const [loading, setLoading] = useState(false);
 
-  const options = calculateOdds(games, { entityLabels });
+  const options = calculateOdds(games, endDate, { entityLabels });
   const selectedOption = options.find((o) => o.id === selectedOptionId);
   const stakeCents = stake * 100;
   const canAfford = stakeCents <= userBalanceCents && stake > 0;
@@ -52,6 +56,7 @@ export function BetPositionCard({
         userId: user.id,
         positionId,
         title,
+        season,
         category,
         selectionId: selectedOption.id,
         selectionLabel: selectedOption.label,
@@ -74,8 +79,9 @@ export function BetPositionCard({
       // 3. Trigger parent callback with fully defined placed bet object using calculated odds
       if (onPlaceBet) {
         await onPlaceBet(positionId, selectedOption.id, stakeCents, {
-          id: '', // Will be assigned or handled by parent state
+          id: '',
           title,
+          season,
           category,
           selectionLabel: selectedOption.label,
           odds: selectedOption.odds,
@@ -100,8 +106,24 @@ export function BetPositionCard({
           <IconTrophy size={20} color="#14d68f" />
           <Text fw={700} c="white" size="md">{title}</Text>
         </Group>
-        <Badge variant="light" color="green" size="sm">{category}</Badge>
+        <Badge variant="light" color={betPlaced ? 'yellow' : 'green'} size="sm">
+          {betPlaced ? 'Active Bet Placed' : category}
+        </Badge>
       </Group>
+
+      {/* Warning banner when user already has an active bet on this position */}
+      {betPlaced && (
+        <Alert 
+          variant="light" 
+          color="yellow" 
+          title="Bet Already Placed" 
+          icon={<IconAlertCircle size={16} />}
+          mb="md"
+          radius="md"
+        >
+          You already have a bet placed on this market. You can place another wager if you wish to adjust or increase your position.
+        </Alert>
+      )}
 
       {options.length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="md">No participants found.</Text>
@@ -120,6 +142,7 @@ export function BetPositionCard({
                   border: isSelected ? '1.5px solid #14d68f' : '1px solid var(--mantine-color-dark-4)',
                   backgroundColor: isSelected ? 'rgba(20, 214, 143, 0.15)' : 'var(--mantine-color-dark-7)',
                   position: 'relative',
+                  cursor: 'pointer',
                 }}
               >
                 {isSelected && <div style={{ position: 'absolute', top: 6, right: 6, color: '#14d68f' }}><IconCheck size={14} stroke={3} /></div>}
