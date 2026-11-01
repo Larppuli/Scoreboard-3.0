@@ -149,8 +149,8 @@ useEffect(() => {
 
   if (loadingData) {
     return (
-      <Center h={400}>
-        <Loader color="green" />
+      <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
+        <Loader size="lg" />
       </Center>
     );
   }
