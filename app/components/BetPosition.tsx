@@ -5,7 +5,7 @@ import {
   Card, Text, Group, Button, Stack, NumberInput, 
   UnstyledButton, Paper, SimpleGrid, Badge, Collapse, Alert 
 } from '@mantine/core';
-import { IconTrophy, IconCheck, IconAlertCircle } from '@tabler/icons-react';
+import { IconTrophy, IconCheck, IconAlertCircle, IconLock } from '@tabler/icons-react';
 import { addDoc, collection, doc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
@@ -26,7 +26,7 @@ export function BetPositionCard({
   category, 
   endDate,
   games,
-  disabled, 
+  disabled = false, 
   userBalanceCents, 
   entityLabels = {},
   onPlaceBet 
@@ -43,7 +43,7 @@ export function BetPositionCard({
   const payout = selectedOption ? (stake * selectedOption.odds).toFixed(2) : '0.00';
 
   const handleSubmit = async () => {
-    if (!selectedOption || !user?.id || !canAfford) return;
+    if (disabled || !selectedOption || !user?.id || !canAfford) return;
     setLoading(true);
 
     try {
@@ -76,7 +76,7 @@ export function BetPositionCard({
         lockedCents: increment(stakeCents),
       });
 
-      // 3. Trigger parent callback with fully defined placed bet object using calculated odds
+      // 3. Trigger parent callback
       if (onPlaceBet) {
         await onPlaceBet(positionId, selectedOption.id, stakeCents, {
           id: '',
@@ -100,19 +100,42 @@ export function BetPositionCard({
   };
 
   return (
-    <Card withBorder p="lg" radius="lg" bg="dark.8" style={{ borderColor: 'var(--mantine-color-dark-5)' }}>
+    <Card 
+      withBorder 
+      p="lg" 
+      radius="lg" 
+      bg="dark.8" 
+      style={{ 
+        borderColor: 'var(--mantine-color-dark-5)',
+        opacity: disabled ? 0.75 : 1,
+      }}
+    >
       <Group justify="space-between" align="center" mb="sm">
         <Group gap="sm" align="center">
-          <IconTrophy size={20} color="#14d68f" />
+          <IconTrophy size={20} color={disabled ? 'gray' : '#14d68f'} />
           <Text fw={700} c="white" size="md">{title}</Text>
         </Group>
-        <Badge variant="light" color={betPlaced ? 'yellow' : 'green'} size="sm">
-          {betPlaced ? 'Active Bet Placed' : category}
+        <Badge variant="light" color={disabled ? 'gray' : betPlaced ? 'yellow' : 'green'} size="sm">
+          {disabled ? 'Market Closed' : betPlaced ? 'Active Bet Placed' : category}
         </Badge>
       </Group>
 
+      {/* Warning banner when betting is disabled */}
+      {disabled && (
+        <Alert 
+          variant="light" 
+          color="gray" 
+          title="Betting Closed" 
+          icon={<IconLock size={16} />}
+          mb="md"
+          radius="md"
+        >
+          No betting allowed less than 5 days before the season ends.
+        </Alert>
+      )}
+
       {/* Warning banner when user already has an active bet on this position */}
-      {betPlaced && (
+      {!disabled && betPlaced && (
         <Alert 
           variant="light" 
           color="yellow" 
@@ -134,7 +157,12 @@ export function BetPositionCard({
             return (
               <UnstyledButton
                 key={opt.id}
-                onClick={() => setSelectedOptionId(prev => prev === opt.id ? null : opt.id)}
+                disabled={disabled}
+                onClick={() => {
+                  if (!disabled) {
+                    setSelectedOptionId(prev => prev === opt.id ? null : opt.id);
+                  }
+                }}
                 py="sm"
                 px="md"
                 style={{
@@ -142,13 +170,20 @@ export function BetPositionCard({
                   border: isSelected ? '1.5px solid #14d68f' : '1px solid var(--mantine-color-dark-4)',
                   backgroundColor: isSelected ? 'rgba(20, 214, 143, 0.15)' : 'var(--mantine-color-dark-7)',
                   position: 'relative',
-                  cursor: 'pointer',
+                  cursor: disabled ? 'not-allowed' : 'pointer',
+                  opacity: disabled ? 0.6 : 1,
                 }}
               >
-                {isSelected && <div style={{ position: 'absolute', top: 6, right: 6, color: '#14d68f' }}><IconCheck size={14} stroke={3} /></div>}
-                <Text size="sm" fw={600} c={isSelected ? 'white' : 'gray.2'} truncate pr={16}>{opt.label}</Text>
+                {isSelected && (
+                  <div style={{ position: 'absolute', top: 6, right: 6, color: '#14d68f' }}>
+                    <IconCheck size={14} stroke={3} />
+                  </div>
+                )}
+                <Text size="sm" fw={600} c={isSelected ? 'white' : 'gray.2'} truncate pr={16}>
+                  {opt.label}
+                </Text>
                 <Group justify="space-between" align="baseline" mt={4}>
-                  <Text size="xs" c="dimmed">{(opt.probability * 100).toFixed(0)}%</Text>
+                  <Text size="xs" c="dimmed">{((opt.probability || 0) * 100).toFixed(0)}%</Text>
                   <Text size="md" fw={800} c={isSelected ? '#14d68f' : 'yellow.4'} style={{ fontFamily: 'monospace' }}>
                     {opt.odds.toFixed(2)}
                   </Text>
@@ -159,7 +194,7 @@ export function BetPositionCard({
         </SimpleGrid>
       )}
 
-      <Collapse expanded={!!selectedOption}>
+      <Collapse expanded={!disabled && !!selectedOption}>
         {selectedOption && (
           <Paper p="sm" radius="md" bg="dark.9" withBorder mt="md" style={{ borderColor: '#14d68f' }}>
             <Stack gap="sm">
@@ -178,6 +213,7 @@ export function BetPositionCard({
                     <Button
                       key={amt}
                       size="xs"
+                      disabled={disabled}
                       variant={stake === amt ? 'filled' : 'outline'}
                       color={stake === amt ? 'green' : 'dark'}
                       onClick={() => setStake(amt)}
@@ -191,6 +227,7 @@ export function BetPositionCard({
                 <NumberInput
                   size="sm"
                   min={1}
+                  disabled={disabled}
                   value={stake}
                   onChange={(val) => setStake(Number(val) || 0)}
                   style={{ width: '90px' }}
@@ -203,10 +240,10 @@ export function BetPositionCard({
                   fw={700}
                   radius="sm"
                   loading={loading}
-                  disabled={!canAfford}
+                  disabled={disabled || !canAfford}
                   onClick={handleSubmit}
                 >
-                  {canAfford ? `Bet €${stake}` : 'No funds'}
+                  {disabled ? 'Disabled' : canAfford ? `Bet €${stake}` : 'No funds'}
                 </Button>
               </Group>
             </Stack>

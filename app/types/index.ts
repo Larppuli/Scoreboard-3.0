@@ -52,14 +52,6 @@ export type User = WithId<UserDoc>;
 // Points configuration (shared shape used by both seasons and tournaments)
 // ---------------------------------------------------------------------------
 
-/** Linear scaling formula for standalone/tournament game results. */
-export interface GamePointsConfig {
-  winnerBase: number;
-  winnerPerExtra: number;
-  loserBase: number;
-  loserPerExtra: number;
-}
-
 // ---------------------------------------------------------------------------
 // Seasons
 // ---------------------------------------------------------------------------
@@ -82,9 +74,6 @@ export interface SeasonDoc {
   status: SeasonStatus;
   winnerId: string | null;
   standings?: SeasonStandingRecord[];
-  pointsConfig: {
-    game: GamePointsConfig;
-  };
   comments?: Comment[];
 }
 
@@ -149,6 +138,7 @@ export interface GameLocation {
 }
 
 export interface GameDoc {
+  id: string;
   sport: string;
   date: Timestamp;
   location: GameLocation;
@@ -257,6 +247,7 @@ export interface OddsCalculationOptions {
   maxOdds?: number;
   /** Optional custom labels map for player IDs */
   entityLabels?: Record<string, string>;
+  endDate?: string;
 }
 
 export type BetStatus = 'active' | 'won' | 'lost';
@@ -264,6 +255,7 @@ export type BetStatus = 'active' | 'won' | 'lost';
 export interface PlacedBet {
   id: string;
   title: string;
+  season: string;
   category: string;
   selectionLabel: string;
   odds: number;
@@ -275,7 +267,11 @@ export interface PlacedBet {
 export interface BetPositionCardProps {
   positionId: string;
   title: string;
+  season: string;
   category: string;
+  endDate?: string;
+  disabled?: boolean;
+  betPlaced?: boolean;
   games: GameDoc[];
   userBalanceCents: number;
   entityLabels?: Record<string, string>;

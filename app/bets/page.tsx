@@ -18,7 +18,7 @@ const SEASONS_COLLECTION = environment === 'development' ? 'seasons_dev' : 'seas
 
 export default function BettingPage() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<string | null>('next');
+  const [activeTab, setActiveTab] = useState<string | null>('current');
   const [games, setGames] = useState<GameDoc[]>([]);
   const [myBets, setMyBets] = useState<PlacedBet[]>([]);
   const [entityLabels, setEntityLabels] = useState<Record<string, string>>({});
@@ -28,9 +28,11 @@ export default function BettingPage() {
   const [currentSeason, setCurrentSeason] = useState<any>(null);
   const [currentSeasonGames, setCurrentSeasonGames] = useState<GameDoc[]>([]);
 
-  useEffect(() => {
+useEffect(() => {
     async function fetchData() {
       try {
+        let activeSeasonObj = null; // Track locally for immediate use
+
         if (user?.id) {
           // 1. Fetch user balance
           const userDocRef = doc(db, USERS_COLLECTION, user.id);
@@ -65,6 +67,7 @@ export default function BettingPage() {
           
           setMyBets(fetchedBets);
 
+          // Fetch active season
           const currentSeasonQuery = query(
             collection(db, SEASONS_COLLECTION),
             where('status', '==', 'active')
@@ -73,10 +76,11 @@ export default function BettingPage() {
           if (!currentSeasonSnap.empty) {
             const currentSeasonDoc = currentSeasonSnap.docs[0];
             const currentSeasonData = currentSeasonDoc.data();
-            setCurrentSeason({
+            activeSeasonObj = {
               id: currentSeasonDoc.id,
               ...currentSeasonData
-            });
+            };
+            setCurrentSeason(activeSeasonObj);
           } else {
             console.log('No active season found.');
           }
@@ -92,16 +96,15 @@ export default function BettingPage() {
         });
         setEntityLabels(labelsMap);
 
-        console.log('Current season:', currentSeason);
+        // Use activeSeasonObj instead of currentSeason here
         const currentSeasonGamesQuery = query(
           collection(db, GAMES_COLLECTION),
-          where('seasonId', '==', currentSeason?.id || '')
+          where('seasonId', '==', activeSeasonObj?.id || '')
         );
 
         const currentSeasonGamesSnap = await getDocs(currentSeasonGamesQuery);
         const currentSeasonGames: GameDoc[] = currentSeasonGamesSnap.docs.map((docSnap) => {
           const data = docSnap.data();
-          console.log('Fetched game data:', data);
           return {
             id: docSnap.id,
             sport: data.sport,
@@ -115,9 +118,9 @@ export default function BettingPage() {
           } as GameDoc;
         });
 
-        setGames(currentSeasonGames);
+        setCurrentSeasonGames(currentSeasonGames); // Fixed state setter name as well
 
-        // 4. Fetch historical games
+        // 4. Fetch all games
         const gamesSnapshot = await getDocs(collection(db, GAMES_COLLECTION));
         const fetchedGames: GameDoc[] = gamesSnapshot.docs.map((docSnap) => {
           const data = docSnap.data();
@@ -154,8 +157,11 @@ export default function BettingPage() {
   }
 
   const uniqueSports = Array.from(new Set(games.map((g) => g.sport))).filter(Boolean);
+  const endDateInDays = currentSeason?.endDate 
+    ? Math.ceil((currentSeason.endDate.toDate().getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)) 
+    : null;
 
-    const nextSeasonName = currentSeason?.name 
+  const nextSeasonName = currentSeason?.name 
     ? (() => {
         const match = currentSeason.name.match(/Season\s+(\d{4})\s+H([12])/i);
         if (!match) return `Season ${new Date().getFullYear() + 1} H1`;
@@ -222,9 +228,6 @@ export default function BettingPage() {
           <Tabs.Tab value="current">
             Current Season
           </Tabs.Tab>
-          <Tabs.Tab value="next">
-            Next Season
-          </Tabs.Tab>
           <Tabs.Tab value="my-bets">
             My Bets ({myBets.length})
           </Tabs.Tab>
@@ -232,68 +235,34 @@ export default function BettingPage() {
 
         <Tabs.Panel value="current">
           <Stack gap="lg">
-            <BetPositionCard 
-              season={currentSeason.name}
-              positionId={`${currentSeason.name.replace(/\s+/g, '-')}-mvp-overall`}
-              title={`Who will perform the best in ${currentSeason.name}?`}
-              category="Futures"
-              games={currentSeasonGames}
-              betPlaced={myBets.some((bet) => bet.season === currentSeason.name && bet.category.toLowerCase().includes('futures'))}
-              userBalanceCents={balanceCents}
-              entityLabels={entityLabels}
-              onPlaceBet={async (posId, optId, stakeCents, newBet) => {
-                setBalanceCents((prev) => prev - stakeCents);
-                setLockedCents((prev) => prev + stakeCents);
+            {currentSeason ? (
+              <BetPositionCard 
+                season={currentSeason?.name}
+                positionId={`${currentSeason?.name.replace(/\s+/g, '-')}-mvp-overall`}
+                title={`Who will perform the best in ${currentSeason?.name}?`}
+                category="Futures"
+                disabled={endDateInDays !== null && endDateInDays <= 5}
+                endDate={currentSeason?.endDate}
+                games={currentSeasonGames}
+                betPlaced={myBets.some((bet) => bet.season === currentSeason?.name && bet.category.toLowerCase().includes('futures') && bet.status === 'active')}
+                userBalanceCents={balanceCents}
+                entityLabels={entityLabels}
+                onPlaceBet={async (posId, optId, stakeCents, newBet) => {
+                  setBalanceCents((prev) => prev - stakeCents);
+                  setLockedCents((prev) => prev + stakeCents);
 
-                if (newBet) {
-                  setMyBets((prev) => [newBet, ...prev]);
-                }
-              }}
-            />
-          </Stack>
-        </Tabs.Panel>
-
-        <Tabs.Panel value="next">
-          <Stack gap="lg">
-            {uniqueSports.length === 0 ? (
+                  if (newBet) {
+                    setMyBets((prev) => [newBet, ...prev]);
+                  }
+                }}
+              />
+            ) : 
               <Paper p="xl" radius="md" bg="dark.8" withBorder ta="center">
                 <Text c="dimmed" size="sm">
-                  No sports available for season {nextSeasonName} bets.
+                  No active season found. Please check back later.
                 </Text>
               </Paper>
-            ) : (
-              uniqueSports.map((sport) => {
-                const sportGames = games.filter((g) => g.sport === sport);
-                const capitalizedSport = sport.charAt(0).toUpperCase() + sport.slice(1);
-                const betPlaced = myBets.some(
-                  (bet) =>
-                    bet.season === nextSeasonName &&
-                    bet.category.toLowerCase().includes(sport.toLowerCase())
-                );
-
-                return (
-                  <BetPositionCard 
-                    key={sport}
-                    season={nextSeasonName}
-                    positionId={`${nextSeasonName.replace(/\s+/g, '-')}-mvp-${sport}`}
-                    title={`Who will be the champion of ${capitalizedSport} in ${nextSeasonName}?`}
-                    category={`${capitalizedSport} Futures`}
-                    games={sportGames}
-                    betPlaced={betPlaced}
-                    userBalanceCents={balanceCents}
-                    entityLabels={entityLabels}
-                    onPlaceBet={async (posId, optId, stakeCents, newBet) => {
-                      setBalanceCents((prev) => prev - stakeCents);
-                      setLockedCents((prev) => prev + stakeCents);
-
-                      if (newBet) {
-                        setMyBets((prev) => [newBet, ...prev]);
-                      }
-                    }}
-                  />
-                );
-              })
-            )}
+            }
           </Stack>
         </Tabs.Panel>
 

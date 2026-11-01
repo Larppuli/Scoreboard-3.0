@@ -61,7 +61,7 @@ function MedalStat({
 
 function PlayerPodiumRow({ row, rank }: { row: PodiumRow; rank: number }) {
   const isLeader = rank === 1 && row.gold > 0;
-
+  
   return (
     <Paper
       withBorder
@@ -143,7 +143,7 @@ export default function StatsPage() {
         const nameEntries = await Promise.all(
           Array.from(uniqueUserIds).map(async (uid) => {
             try {
-              const userSnap = await getDoc(doc(db, 'users', uid));
+              const userSnap = await getDoc(doc(db, environment === 'development' ? 'users_dev' : 'users' , uid));
               const data = userSnap.data() as any;
               const name = data?.displayName || data?.name || data?.email || uid;
               return [uid, name] as const;

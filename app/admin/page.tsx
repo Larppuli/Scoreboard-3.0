@@ -14,12 +14,15 @@ import {
   Switch, 
   Card,
   ThemeIcon,
+  SimpleGrid,
 } from '@mantine/core';
 import { collection, getDocs, doc, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
-import { IconShieldLock, IconUserShield } from '@tabler/icons-react';
 import { UserDoc } from '@/app/types';
+import CloseSeason from "@/app/components/CloseSeason";
+import { CloseBetsButton } from '@/app/components/CloseBets';
+import { IconShieldLock, IconUserShield } from '@tabler/icons-react';
 
 export default function AdminPanelPage() {
   const { user, loading: authLoading } = useAuth();
@@ -210,6 +213,13 @@ export default function AdminPanelPage() {
           </Table.ScrollContainer>
         )}
       </Card>
+      {/* Season & Bet Control Cards */}
+      {environment === 'development' && (
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+          <CloseSeason />
+          <CloseBetsButton />
+        </SimpleGrid>
+      )}
     </Container>
   );
 }

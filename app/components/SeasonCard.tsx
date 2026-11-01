@@ -51,13 +51,15 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
   const [gameCount, setGameCount] = useState<number | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(true);
 
+  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
   useEffect(() => {
     async function fetchSeasonDetails() {
       try {
         setLoadingDetails(true);
 
         if (season.status === 'closed' && season.winnerId) {
-          const userDoc = await getDoc(doc(db, 'users', season.winnerId));
+          const userDoc = await getDoc(doc(db, environment === 'development' ? 'users_dev' : 'users', season.winnerId));
           if (userDoc.exists()) {
             const data = userDoc.data();
             setWinnerName(data.displayName || data.name || 'Unknown User');
@@ -66,7 +68,7 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
           }
         }
 
-        const gamesRef = collection(db, 'games');
+        const gamesRef = collection(db, environment === 'development' ? 'games_dev' : 'games');
         const q = query(gamesRef, where('seasonId', '==', season.id));
         const snapshot = await getCountFromServer(q);
         setGameCount(snapshot.data().count);

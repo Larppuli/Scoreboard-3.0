@@ -1,7 +1,6 @@
 // app/stats/[seasonId]/page.tsx
 'use client';
 import { useEffect, useState } from 'react';
-import { SeasonWinOdds } from '@/app/components/SeasonWinOdds';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   Container, Title, Text, Stack, Group, 
@@ -13,6 +12,7 @@ import { db } from '@/lib/firebase/client';
 import { Season, GameDoc, User, PlayerStats, Comment } from '@/app/types';
 import { LeagueTable } from '@/app/components/Leaguetable';
 import { SeasonComments } from '@/app/components/SeasonComments';
+import { calculateLeaderboard } from '@/lib/utils/calculatePoints';
 import { 
   IconArrowLeft, IconTrophy, IconBallFootball, 
   IconClock, IconCalendar, IconChevronRight,
@@ -259,77 +259,44 @@ export default function SeasonDetailPage() {
   }, [seasonId]);
 
   const userMap = new Map(users.map((u) => [u.id, u.displayName || 'Unknown']));
-  const statsMap: Record<string, PlayerStats> = {};
-  
+  const entityLabels: Record<string, string> = {};
   users.forEach((u) => {
-    statsMap[u.id] = { 
-      id: u.id, 
-      name: u.displayName || 'Unknown', 
-      played: 0, 
-      wins: 0, 
-      losses: 0, 
-      points: 0 
-    };
+    entityLabels[u.id] = u.displayName || 'Unknown';
   });
 
   const isClosed = season?.status === 'closed';
 
+  let leagueTable: PlayerStats[] = [];
+
   if (isClosed && season?.standings && Array.isArray(season.standings)) {
-    season.standings.forEach((entry: any) => {
+    leagueTable = season.standings.map((entry: any) => {
       const pId = entry.userId;
-      statsMap[pId] = {
+      const played = entry.played ?? 0;
+      const wins = entry.wins ?? 0;
+      const losses = entry.losses ?? Math.max(0, played - wins);
+      return {
         id: pId,
         name: userMap.get(pId) || 'Unknown',
-        played: entry.played ?? 0,
-        wins: entry.wins ?? 0,
-        losses: entry.losses ?? 0,
+        played,
+        wins,
+        losses,
         points: entry.points ?? 0,
       };
     });
   } else {
-    const baseWinPoints = season?.pointsConfig?.game?.winnerBase ?? 3;
-    const baseLosePoints = season?.pointsConfig?.game?.loserBase ?? 2;
-
-    seasonGames.forEach((game) => {
-      const participants = game.participants || [];
-      const totalPlayers = participants.length;
-      
-      participants.forEach((pId) => {
-        if (!statsMap[pId]) {
-          statsMap[pId] = { 
-            id: pId, 
-            name: userMap.get(pId) || 'Unknown', 
-            played: 0, 
-            wins: 0, 
-            losses: 0, 
-            points: 0 
-          };
-        }
-      });
-
-      participants.forEach((pId) => {
-        statsMap[pId].played += 1;
-
-        if (game.winnerId && pId === game.winnerId) {
-          statsMap[pId].wins += 1;
-          const gameWinPoints = baseWinPoints * Math.max(1, totalPlayers);
-          statsMap[pId].points += gameWinPoints;
-        } else {
-          statsMap[pId].losses += 1;
-          const lossPenalty = Math.max(1, Math.round(baseLosePoints / totalPlayers));
-          statsMap[pId].points -= lossPenalty;
-        }
-      });
-    });
+    // Run Bayesian-smoothed difficulty-weighted leaderboard calculation
+    const calculatedEntries = calculateLeaderboard(seasonGames, { entityLabels });
+    
+    leagueTable = calculatedEntries.map((entry) => ({
+      id: entry.id,
+      name: entry.label,
+      played: entry.gamesPlayed,
+      wins: entry.wins,
+      losses: entry.gamesPlayed - entry.wins,
+      rating: entry.rating,
+      points: Math.round(entry.rating * 1000),
+    }));
   }
-
-  const leagueTable = Object.values(statsMap)
-    .filter((s) => s.played > 0)
-    .sort((a, b) => 
-      b.points - a.points || 
-      b.wins - a.wins || 
-      a.losses - b.losses
-    );
 
   const formatEndDate = (timestamp: any): string => {
     if (!timestamp?.toDate) return 'N/A';
@@ -469,7 +436,7 @@ export default function SeasonDetailPage() {
 
       {/* Content Tabs */}
       <Tabs defaultValue="table" variant="outline">
-      <Tabs.List 
+        <Tabs.List 
           mb="lg" 
           style={{ 
             display: 'flex', 
@@ -496,24 +463,6 @@ export default function SeasonDetailPage() {
           >
             <Text component="span" truncate style={{ fontSize: 'inherit', fontWeight: 'inherit' }}>
               Table
-            </Text>
-          </Tabs.Tab>
-
-          <Tabs.Tab 
-            value="odds" 
-            leftSection={<IconFlame size={14} style={{ color: '#40c057', flexShrink: 0 }} />}
-            fw={700}
-            px={4}
-            py={6}
-            style={{ 
-              flex: '1 1 0%', 
-              minWidth: 0, 
-              fontSize: 'clamp(10px, 2.5vw, 13px)',
-              justifyContent: 'center'
-            }}
-          >
-            <Text component="span" truncate style={{ fontSize: 'inherit', fontWeight: 'inherit' }}>
-              Odds
             </Text>
           </Tabs.Tab>
 
@@ -559,21 +508,8 @@ export default function SeasonDetailPage() {
           <SeasonInfoBox seasonGames={seasonGames} leagueTable={leagueTable} />
         </Tabs.Panel>
 
-        <Tabs.Panel value="odds">
-          <Tabs.Panel value="odds">
-            <SeasonWinOdds 
-              leagueTable={leagueTable} 
-              seasonGames={seasonGames} 
-              isActive={isActive} 
-              startDate={season?.startDate}
-              endDate={season?.endDate} 
-            />
-          </Tabs.Panel>
-        </Tabs.Panel>
-
         <Tabs.Panel value="games">
           {(() => {
-            // Sort games by date in descending order (newest first)
             const sortedGames = [...seasonGames].sort((a, b) => {
               const getTime = (d: any) => {
                 if (!d) return 0;
