@@ -19,10 +19,7 @@ export async function GET(request: Request) {
 
   try {
     const environments = [
-      // UNCOMMENT BELOW TO INCLUDE PRODUCTION:
-      // { seasonCol: 'seasons', gameCol: 'games', users: "users", name: 'Production' },
-      
-      // ACTIVE FOR TESTING:
+      { seasonCol: 'seasons', gameCol: 'games', users: "users", name: 'Production' },
       { seasonCol: 'seasons_dev', gameCol: 'games_dev', users: "users_dev", name: 'Development' }
     ];
 
