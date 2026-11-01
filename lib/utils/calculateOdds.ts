@@ -3,15 +3,17 @@ import { CalculatedOdds, OddsCalculationOptions } from "@/app/types";
 
 /**
  * Calculates Bayesian smoothed, field-size weighted decimal odds 
- * for each unique player present across the provided list of games.
+ * for each unique player present across the provided list of games,
+ * adjusted dynamically based on the time remaining until the end date.
  */
 export function calculateOdds(
   games: GameDoc[],
+  endDate?: string,
   options: OddsCalculationOptions = {}
 ): CalculatedOdds[] {
   const {
     K = 5,
-    temperature = 0.5,
+    temperature = 0.4,
     margin = 0.92,
     minOdds = 1.05,
     maxOdds = 50.0,
@@ -71,17 +73,54 @@ export function calculateOdds(
     adjustedRatings[entity.id] = scoreSum / (gamesPlayed + K);
   });
 
-  // 3. Apply Softmax to map ratings to probability distribution
+  // 3. Calculate time-sensitivity factor based on time remaining until endDate
+  let timeFactor = 1.0;
+  if (endDate) {
+    const now = new Date().getTime();
+    let endTime: number;
+
+    if (typeof endDate === 'number') {
+      // If it's in seconds (common Unix timestamp), convert to ms. 
+      // If it's already in milliseconds, leave it as is.
+      endTime = endDate < 1e12 ? endDate * 1000 : endDate;
+    } else if (typeof endDate === 'object' && endDate !== null) {
+      // Handles Firestore Timestamp objects ({ seconds, nanoseconds }) or JS Date objects
+      if ('toMillis' in endDate && typeof (endDate as any).toMillis === 'function') {
+        endTime = (endDate as any).toMillis();
+      } else if ('seconds' in endDate) {
+        endTime = (endDate as any).seconds * 1000;
+      } else {
+        endTime = new Date(endDate as any).getTime();
+      }
+    } else {
+      endTime = new Date(endDate).getTime();
+    }
+
+    const msRemaining = endTime - now;
+    const daysRemaining = msRemaining / (1000 * 60 * 60 * 24);
+
+    if (daysRemaining <= 0) {
+      // Deadline has passed or is immediate: highly polarized/locked odds
+      timeFactor = 0.25;
+    } else {
+      // Gradually scale down temperature over a 30-day window as time runs out
+      timeFactor = Math.max(0.3, Math.min(1.0, daysRemaining / 30));
+    }
+  }
+
+  const effectiveTemperature = temperature * timeFactor;
+
+  // 4. Apply Softmax with the time-adjusted temperature to map ratings to probabilities
   const expScores: Record<string, number> = {};
   let totalExp = 0;
 
   entities.forEach((entity) => {
-    const expVal = Math.exp(adjustedRatings[entity.id] / temperature);
+    const expVal = Math.exp(adjustedRatings[entity.id] / effectiveTemperature);
     expScores[entity.id] = expVal;
     totalExp += expVal;
   });
 
-  // 4. Convert probabilities into decimal odds
+  // 5. Convert probabilities into decimal odds
   return entities.map((entity) => {
     const prob = totalExp > 0 ? expScores[entity.id] / totalExp : 1 / entities.length;
     const rawOdds = margin / prob;
