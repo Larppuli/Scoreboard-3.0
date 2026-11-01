@@ -8,8 +8,7 @@ import { useAuth } from '@/lib/firebase/AuthProvider';
 import { BetPositionCard } from '@/app/components/BetPosition';
 import { PlacedBetCard } from '@/app/components/PlacedBet';
 import { GameDoc, PlacedBet } from '@/app/types';
-import { IconTrophy, IconWallet, IconListDetails } from '@tabler/icons-react';
-
+import { UserBalanceSheet } from '../components/UserBalanceSheet';
 const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || process.env.NODE_ENV;
 const USERS_COLLECTION = environment === 'development' ? 'users_dev' : 'users';
 const GAMES_COLLECTION = environment === 'development' ? 'games_dev' : 'games';
@@ -174,43 +173,7 @@ useEffect(() => {
   return (
     <Container size={680} my={30} pt={40} pb={80}>
       {/* WALLET BANNER */}
-      <Paper 
-        withBorder 
-        p="md" 
-        radius="lg" 
-        bg="dark.8" 
-        mb="lg"
-        style={{ borderColor: 'var(--mantine-color-dark-4)' }}
-      >
-        <Group justify="space-between" align="center">
-          <Group gap="sm">
-            <div style={{
-              backgroundColor: 'rgba(20, 214, 143, 0.15)',
-              padding: '10px',
-              borderRadius: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <IconWallet size={22} color="#14d68f" />
-            </div>
-            <div>
-              <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
-                Available Balance
-              </Text>
-              <Group gap={6} align="baseline">
-                <Text fw={900} size="xl" c="white" style={{ fontFamily: 'monospace' }}>
-                  €{(balanceCents / 100).toFixed(2)}
-                </Text>
-                <Text size="xs" c="dimmed" fw={500}>
-                  (€{(lockedCents / 100).toFixed(2)} locked)
-                </Text>
-              </Group>
-            </div>
-          </Group>
-        </Group>
-      </Paper>
-
+      <UserBalanceSheet balanceCents={balanceCents} lockedCents={lockedCents} />
       {/* HEADER */}
       <Group justify="space-between" align="center" mb="lg">
         <div>

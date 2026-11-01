@@ -40,13 +40,6 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
       icon: IconX,
       textColor: 'red.4',
     },
-    cancelled: {
-      badgeBg: 'rgba(107, 114, 128, 0.15)',
-      badgeColor: 'gray',
-      badgeText: 'Cancelled',
-      icon: IconAlertCircle,
-      textColor: 'gray.4',
-    },
   }[status];
 
   const StatusIcon = statusConfig.icon;
