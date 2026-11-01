@@ -176,10 +176,10 @@ useEffect(() => {
       <UserBalanceSheet balanceCents={balanceCents} lockedCents={lockedCents} />
       {/* HEADER */}
       <Group justify="space-between" align="center" mb="lg">
-        <div>
-          <Title order={2} c="white" fw={800}>Sportsbook</Title>
-          <Text size="sm" c="dimmed">League Futures & Season Specials</Text>
-        </div>
+      <div>
+        <Title order={2} c="white" fw={800}>Poikainbet</Title>
+        <Text size="sm" c="dimmed">Fast track to wealth</Text>
+      </div>
         <Badge variant="dot" color="green" size="lg" radius="sm">
           Market Live
         </Badge>
