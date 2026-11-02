@@ -9,10 +9,13 @@ import { BetPositionCard } from '@/app/components/BetPosition';
 import { PlacedBetCard } from '@/app/components/PlacedBet';
 import { GameDoc, PlacedBet } from '@/app/types';
 import { UserBalanceSheet } from '../components/UserBalanceSheet';
+import { CustomBet } from '../components/CustomBet';
+
 const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || process.env.NODE_ENV;
 const USERS_COLLECTION = environment === 'development' ? 'users_dev' : 'users';
 const GAMES_COLLECTION = environment === 'development' ? 'games_dev' : 'games';
 const BETS_COLLECTION = environment === 'development' ? 'bets_dev' : 'bets';
+const CUSTOM_BETS_COLLECTION = environment === 'development' ? 'custom_bets_dev' : 'custom_bets';
 const SEASONS_COLLECTION = environment === 'development' ? 'seasons_dev' : 'seasons';
 
 export default function BettingPage() {
@@ -27,7 +30,7 @@ export default function BettingPage() {
   const [currentSeason, setCurrentSeason] = useState<any>(null);
   const [currentSeasonGames, setCurrentSeasonGames] = useState<GameDoc[]>([]);
 
-useEffect(() => {
+  useEffect(() => {
     async function fetchData() {
       try {
         let activeSeasonObj = null; // Track locally for immediate use
@@ -102,7 +105,7 @@ useEffect(() => {
         );
 
         const currentSeasonGamesSnap = await getDocs(currentSeasonGamesQuery);
-        const currentSeasonGames: GameDoc[] = currentSeasonGamesSnap.docs.map((docSnap) => {
+        const currentSeasonGamesList: GameDoc[] = currentSeasonGamesSnap.docs.map((docSnap) => {
           const data = docSnap.data();
           return {
             id: docSnap.id,
@@ -117,7 +120,7 @@ useEffect(() => {
           } as GameDoc;
         });
 
-        setCurrentSeasonGames(currentSeasonGames); // Fixed state setter name as well
+        setCurrentSeasonGames(currentSeasonGamesList);
 
         // 4. Fetch all games
         const gamesSnapshot = await getDocs(collection(db, GAMES_COLLECTION));
@@ -155,20 +158,9 @@ useEffect(() => {
     );
   }
 
-  const uniqueSports = Array.from(new Set(games.map((g) => g.sport))).filter(Boolean);
   const endDateInDays = currentSeason?.endDate 
     ? Math.ceil((currentSeason.endDate.toDate().getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)) 
     : null;
-
-  const nextSeasonName = currentSeason?.name 
-    ? (() => {
-        const match = currentSeason.name.match(/Season\s+(\d{4})\s+H([12])/i);
-        if (!match) return `Season ${new Date().getFullYear() + 1} H1`;
-        const year = parseInt(match[1], 10);
-        const half = match[2];
-        return half === '1' ? `Season ${year} H2` : `Season ${year + 1} H1`;
-        })()
-    : 'Season 2026 H2';
 
   return (
     <Container size={680} my={30} pt={40} pb={80}>
@@ -183,6 +175,9 @@ useEffect(() => {
         <Tabs.List grow={false} mb="xl" style={{ display: 'flex', flexWrap: 'nowrap' }}>
           <Tabs.Tab value="current">
             Current Season
+          </Tabs.Tab>
+          <Tabs.Tab value="custom">
+            Custom Bet
           </Tabs.Tab>
           <Tabs.Tab value="my-bets">
             My Bets ({myBets.length})
@@ -204,7 +199,6 @@ useEffect(() => {
                 userBalanceCents={balanceCents}
                 entityLabels={entityLabels}
                 onPlaceBet={async (posId, optId, stakeCents, newBet) => {
-                  setBalanceCents((prev) => prev - stakeCents);
                   setLockedCents((prev) => prev + stakeCents);
 
                   if (newBet) {
@@ -212,14 +206,18 @@ useEffect(() => {
                   }
                 }}
               />
-            ) : 
+            ) : (
               <Paper p="xl" radius="md" bg="dark.8" withBorder ta="center">
                 <Text c="dimmed" size="sm">
                   No active season found. Please check back later.
                 </Text>
               </Paper>
-            }
+            )}
           </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="custom">
+          <CustomBet games={games} userBalanceCents={balanceCents} />
         </Tabs.Panel>
 
         <Tabs.Panel value="my-bets">
