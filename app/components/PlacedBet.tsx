@@ -1,21 +1,38 @@
 'use client';
 
 import { Card, Text, Group, Badge, Box } from '@mantine/core';
-import { IconTicket, IconCheck, IconX, IconClock, IconAlertCircle } from '@tabler/icons-react';
+import { IconTicket, IconCheck, IconX, IconClock, IconUsers } from '@tabler/icons-react';
 import { PlacedBetCardProps } from '@/app/types';
 
 const mono = { fontVariantNumeric: 'tabular-nums' } as const;
 
 export function PlacedBetCard({ bet }: PlacedBetCardProps) {
-  const { title, category, selectionLabel, odds, stakeCents, status, createdAt } = bet;
-
+  const { title, category, selectionLabel, odds, stakeCents, status, createdAt, participants, settledAt } = bet;
+  
   const stakeEuros = stakeCents / 100;
   const potentialPayoutEuros = stakeEuros * odds;
 
-  // Format date cleanly
-  const dateFormatted = createdAt 
-    ? new Date(createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : '';
+  // Helper to safely format Firestore timestamps, dates, or strings
+  const formatDate = (val: any) => {
+    if (!val) return '';
+    try {
+      const dateObj = val?.toDate?.() ? val.toDate() : new Date(val);
+      if (isNaN(dateObj.getTime())) return '';
+      return dateObj.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  const dateFormatted = formatDate(createdAt);
+  const settledFormatted = formatDate(settledAt);
+
+  const isCustomBet = category === 'Custom Bet' || (participants && participants.length > 0);
 
   // Modern Casino / Sportsbook UI configuration
   const statusConfig = {
@@ -110,6 +127,21 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
             </Text>
           </div>
         </Group>
+
+        {/* Display Participants for Custom Bets */}
+        {isCustomBet && participants && participants.length > 0 && (
+          <Box pt={8} mt={8} style={{ borderTop: '1px dashed var(--mantine-color-dark-5)' }}>
+            <Group gap={4} align="center" mb={2}>
+              <IconUsers size={12} color="var(--mantine-color-dimmed)" />
+              <Text size="xs" c="dimmed" fw={600} tt="uppercase">
+                Match Participants
+              </Text>
+            </Group>
+            <Text size="xs" fw={600} c="gray.3">
+              {participants.join(' vs ')}
+            </Text>
+          </Box>
+        )}
       </Box>
 
       {/* Financial Breakdown Footer */}
@@ -152,12 +184,19 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
         )}
       </Group>
 
-      {/* Timestamp footer if available */}
-      {dateFormatted && (
-        <Text size="10px" c="dimmed" ta="right" mt={8} style={{ ...mono }}>
-          Placed: {dateFormatted}
-        </Text>
-      )}
+      {/* Timestamps Footer */}
+      <Group justify="space-between" align="center" mt={8}>
+        {dateFormatted ? (
+          <Text size="10px" c="dimmed" style={{ ...mono }}>
+            Placed: {dateFormatted}
+          </Text>
+        ) : <div />}
+        {settledFormatted && (
+          <Text size="10px" c="dimmed" style={{ ...mono }}>
+            Settled: {settledFormatted}
+          </Text>
+        )}
+      </Group>
     </Card>
   );
 }

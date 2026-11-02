@@ -1,4 +1,5 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { 
@@ -17,6 +18,7 @@ import {
   IconTrophy, IconPlus, IconWorld, IconLock 
 } from '@tabler/icons-react';
 import { FriendshipDoc, User, Season, GameDoc, GameLocation } from '@/app/types';
+import { evaluateCustomBets } from '@/lib/utils/checkCustomBets';
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
@@ -126,7 +128,7 @@ export default function NewGamePage() {
     if (!authLoading && currentUser) {
       fetchInitialData();
     }
-  }, [currentUser, authLoading]);
+  }, [currentUser, authLoading, environment]);
 
   // Determine if editing is blocked
   const cannotEdit = !userPermissions.canEdit && !userPermissions.isAdmin;
@@ -203,7 +205,9 @@ export default function NewGamePage() {
       };
 
       await setDoc(gameRef, newGame);
-      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Game logged successfully!' });
+      await evaluateCustomBets(newGame);
+
+      notifications.show({ color: 'green', mt: 70, title: 'Success', message: 'Game logged and custom bets evaluated!' });
       router.push('/dashboard');
     } catch (err) {
       console.error('Failed to create game', err);

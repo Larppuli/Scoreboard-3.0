@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Container, Loader, Center, Stack, Tabs, Paper, Text, Title, Group, Badge } from '@mantine/core';
+import { Container, Loader, Center, Stack, Tabs, Paper, Text } from '@mantine/core';
 import { getDoc, getDocs, collection, doc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
@@ -33,10 +33,20 @@ export default function BettingPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        let activeSeasonObj = null; // Track locally for immediate use
+        let activeSeasonObj = null;
+
+        // 1. Fetch all users first so labelsMap is ready for mapping bets
+        const usersSnapshot = await getDocs(collection(db, USERS_COLLECTION));
+        const labelsMap: Record<string, string> = {};
+        usersSnapshot.docs.forEach((docSnap, index) => {
+          const data = docSnap.data();
+          const label = data.displayName || data.name || data.email?.split('@')[0] || `Player ${index + 1}`;
+          labelsMap[docSnap.id] = label;
+        });
+        setEntityLabels(labelsMap);
 
         if (user?.id) {
-          // 1. Fetch user balance
+          // 2. Fetch user balance
           const userDocRef = doc(db, USERS_COLLECTION, user.id);
           const userSnap = await getDoc(userDocRef);
 
@@ -46,7 +56,7 @@ export default function BettingPage() {
             setLockedCents(data.lockedCents ?? 0);
           }
 
-          // 2. Fetch user's placed bets
+          // 3. Fetch user's regular placed bets
           const betsQuery = query(
             collection(db, BETS_COLLECTION),
             where('userId', '==', user.id)
@@ -66,8 +76,43 @@ export default function BettingPage() {
               createdAt: data.createdAt?.toDate?.() || new Date(),
             };
           });
-          
-          setMyBets(fetchedBets);
+
+          // 4. Fetch user's custom placed bets and map them to PlacedBet format
+          const customBetsQuery = query(
+            collection(db, CUSTOM_BETS_COLLECTION),
+            where('createdBy', '==', user.id)
+          );
+          const customBetsSnapshot = await getDocs(customBetsQuery);
+
+          const fetchedCustomBets: PlacedBet[] = customBetsSnapshot.docs.map((docSnap) => {
+            const data = docSnap.data();
+            const winnerLabel = labelsMap[data.predictedWinnerId] || data.selectionLabel || 'Custom Pick';
+            
+            const participantNames: string[] = (data.participants || []).map(
+              (pId: string) => labelsMap[pId] || pId
+            );
+
+            return {
+              id: docSnap.id,
+              title: `${data.sport}: Custom Bet`,
+              season: 'Custom',
+              category: 'Custom Bet',
+              selectionLabel: winnerLabel,
+              odds: data.odds,
+              stakeCents: data.stakeCents || 0,
+              status: data.status || 'active',
+              createdAt: data.createdAt?.toDate?.() || new Date(),
+              participants: participantNames,
+              settledAt: data.settledAt?.toDate?.() || null,
+            };
+          });
+
+          // Combine both regular and custom bets, sorting by newest first
+          const combinedBets = [...fetchedBets, ...fetchedCustomBets].sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+
+          setMyBets(combinedBets);
 
           // Fetch active season
           const currentSeasonQuery = query(
@@ -88,17 +133,7 @@ export default function BettingPage() {
           }
         }
 
-        // 3. Fetch all users to map IDs to display labels
-        const usersSnapshot = await getDocs(collection(db, USERS_COLLECTION));
-        const labelsMap: Record<string, string> = {};
-        usersSnapshot.docs.forEach((docSnap, index) => {
-          const data = docSnap.data();
-          const label = data.displayName || data.name || data.email?.split('@')[0] || `Player ${index + 1}`;
-          labelsMap[docSnap.id] = label;
-        });
-        setEntityLabels(labelsMap);
-
-        // Use activeSeasonObj instead of currentSeason here
+        // 5. Fetch games for the active season
         const currentSeasonGamesQuery = query(
           collection(db, GAMES_COLLECTION),
           where('seasonId', '==', activeSeasonObj?.id || '')
@@ -122,7 +157,7 @@ export default function BettingPage() {
 
         setCurrentSeasonGames(currentSeasonGamesList);
 
-        // 4. Fetch all games
+        // 6. Fetch all games
         const gamesSnapshot = await getDocs(collection(db, GAMES_COLLECTION));
         const fetchedGames: GameDoc[] = gamesSnapshot.docs.map((docSnap) => {
           const data = docSnap.data();
@@ -166,22 +201,13 @@ export default function BettingPage() {
     <Container size={680} my={30} pt={40} pb={80}>
       {/* WALLET BANNER */}
       <UserBalanceSheet balanceCents={balanceCents} lockedCents={lockedCents} user={user} />
-      {/* HEADER */}
-      <Group justify="space-between" align="center" mb="lg">
-      </Group>
 
       {/* TABS */}
       <Tabs value={activeTab} onChange={setActiveTab} variant="outline" radius="md">
         <Tabs.List grow={false} mb="xl" style={{ display: 'flex', flexWrap: 'nowrap' }}>
-          <Tabs.Tab value="current">
-            Current Season
-          </Tabs.Tab>
-          <Tabs.Tab value="custom">
-            Custom Bet
-          </Tabs.Tab>
-          <Tabs.Tab value="my-bets">
-            My Bets ({myBets.length})
-          </Tabs.Tab>
+          <Tabs.Tab value="current">Current Season</Tabs.Tab>
+          <Tabs.Tab value="custom">Custom Bet</Tabs.Tab>
+          <Tabs.Tab value="my-bets">My Bets ({myBets.length})</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="current">
@@ -202,7 +228,12 @@ export default function BettingPage() {
                   setLockedCents((prev) => prev + stakeCents);
 
                   if (newBet) {
-                    setMyBets((prev) => [newBet, ...prev]);
+                    // Ensure the new bet has a unique ID if it came without one
+                    const betWithId = {
+                      ...newBet,
+                      id: newBet.id || `bet-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+                    };
+                    setMyBets((prev) => [betWithId, ...prev]);
                   }
                 }}
               />
@@ -217,23 +248,28 @@ export default function BettingPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="custom">
-          <CustomBet games={games} userBalanceCents={balanceCents} />
+          <CustomBet 
+            games={games} 
+            userBalanceCents={balanceCents} 
+            onBetCreated={(newBet) => {
+              setBalanceCents((prev) => prev - newBet.stakeCents);
+              setLockedCents((prev) => prev + newBet.stakeCents);
+              setMyBets((prev) => [newBet, ...prev]);
+              setActiveTab('my-bets'); // Instantly switch tab to show the bet
+            }}
+          />
         </Tabs.Panel>
 
         <Tabs.Panel value="my-bets">
-          {myBets.length === 0 ? (
-            <Paper p="xl" radius="md" bg="dark.8" withBorder ta="center">
-              <Text c="dimmed" size="sm">
-                You have no active or past bets placed yet.
-              </Text>
-            </Paper>
-          ) : (
-            <Stack gap="md">
-              {myBets.map((bet) => (
-                <PlacedBetCard key={bet.id || Math.random().toString()} bet={bet} />
-              ))}
-            </Stack>
-          )}
+          <Stack gap="md" mt="md">
+            {myBets.length === 0 ? (
+              <Center py="xl">
+                <Text c="dimmed">You haven't placed any bets yet.</Text>
+              </Center>
+            ) : (
+              myBets.map((bet) => <PlacedBetCard key={bet.id} bet={bet} />)
+            )}
+          </Stack>
         </Tabs.Panel>
       </Tabs>
     </Container>

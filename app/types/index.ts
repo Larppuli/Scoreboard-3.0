@@ -262,6 +262,8 @@ export interface PlacedBet {
   stakeCents: number;
   status: BetStatus;
   createdAt?: string | Date | any;
+  participants?: string[];
+  settledAt?: string | Date | any;
 }
 
 export interface BetPositionCardProps {
@@ -291,4 +293,25 @@ export interface BankrollSummaryProps {
   balanceCents: number;
   lockedCents: number;
   user: any; 
+}
+
+export interface CustomBetDoc {
+  id: string;
+  sport: string;
+  participants: string[];
+  predictedWinnerId: string;
+  odds: number;
+  stakeCents: number;
+  createdBy: string;
+  createdAt: Date;
+  settledAt: Date;
+}
+
+export interface CustomBetProps {
+  games?: GameDoc[];
+  userBalanceCents?: number;
+}
+
+export interface CustomBetComponentProps extends CustomBetProps {
+  onBetCreated?: (newBet: PlacedBet) => void;
 }
