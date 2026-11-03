@@ -1,115 +1,31 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import {
-  Text,
-  Select,
-  MultiSelect,
-  Box,
-  SimpleGrid,
-  UnstyledButton,
-  Group,
-  Transition,
-  NumberInput,
-  Button,
-  Stack,
-  Alert,
+import { 
+  Card, Text, Group, Button, Stack, NumberInput, 
+  UnstyledButton, Paper, SimpleGrid, Badge, Collapse, Select, MultiSelect 
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
-import {
-  collection,
-  getDocs,
-  doc,
-  setDoc,
-  getDoc,
-  updateDoc,
-  increment,
-  serverTimestamp,
-} from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, getDoc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
+import { IconTrophy, IconCheck } from '@tabler/icons-react';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
-import { User, FriendshipDoc, GameDoc, CalculatedOdds, CustomBetComponentProps } from '@/app/types';
+import { User, FriendshipDoc, CalculatedOdds, CustomBetComponentProps, PlacedBet } from '@/app/types';
 import { calculateOdds } from '@/lib/utils/calculateOdds';
-import { IconAlertCircle } from '@tabler/icons-react';
-
-/* ---------- Slightly Worn Pitkäveto palette (Subtle Vintage) ---------- */
-const VINTAGE_RED = '#b3243c';
-const VINTAGE_RED_SOFT = '#f7e3e7';
-const VINTAGE_BLUE = '#234475';
-const VINTAGE_PAPER = '#faf8f5';
-const VINTAGE_INK = '#1a1a1a';
 
 const STAKES = [50, 100, 250, 500, 1000];
 
-const slipFont = '"Rajdhani", "Barlow Condensed", "Segoe UI", system-ui, sans-serif';
-const monoFont = '"IBM Plex Mono", "Courier New", monospace';
-
-function TickBox({
-  label,
-  marked,
-  size = 18,
-}: {
-  label: string;
-  marked: boolean;
-  size?: number;
-}) {
-  return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        border: `1.5px solid ${VINTAGE_RED}`,
-        borderRadius: 2,
-        background: marked ? VINTAGE_INK : '#fff',
-        color: marked ? '#fff' : VINTAGE_RED,
-        fontSize: 12,
-        lineHeight: `${size}px`,
-        textAlign: 'center',
-        fontFamily: slipFont,
-        fontWeight: 500,
-        userSelect: 'none',
-      }}
-    >
-      {label}
-    </div>
-  );
-}
-
-function SectionBar({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
-  return (
-    <Group
-      justify="space-between"
-      px="sm"
-      py={6}
-      style={{ background: VINTAGE_RED, color: '#fff', fontFamily: slipFont, fontWeight: 700, letterSpacing: 0.5 }}
-    >
-      <span>{children}</span>
-      {right}
-    </Group>
-  );
-}
+const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || process.env.NODE_ENV;
+const CUSTOM_BETS_COLLECTION = environment === 'development' ? 'custom_bets_dev' : 'custom_bets';
+const USERS_COLLECTION = environment === 'development' ? 'users_dev' : 'users';
 
 export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: CustomBetComponentProps) {
   const { user: currentUser } = useAuth();
-
   const [friends, setFriends] = useState<User[]>([]);
   const [sportOptions, setSportOptions] = useState<string[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [stamp, setStamp] = useState('');
+  const [loading, setLoading] = useState(false);
   const [stake, setStake] = useState<number>(10);
-
-  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
-  const CUSTOM_BETS_COLLECTION = environment === 'development' ? 'custom_bets_dev' : 'custom_bets';
-  const USERS_COLLECTION = environment === 'development' ? 'users_dev' : 'users';
-
-  useEffect(() => {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    setStamp(
-      `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
-    );
-  }, []);
 
   const form = useForm({
     initialValues: {
@@ -119,16 +35,17 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
     },
     validate: {
       sport: (val) => (!val ? 'Sport is required' : null),
-      participantIds: (val) =>
-        val.length < 2 ? 'Select at least 2 participants for the bet' : null,
-      predictedWinnerId: (val, values) =>
-        !val
-          ? 'Predicted winner is required'
-          : !values.participantIds.includes(val)
-          ? 'Winner must be one of the participants'
-          : null,
+      participantIds: (val) => (val.length < 2 ? 'Select at least 2 participants' : null),
+      predictedWinnerId: (val, values) => (!val ? 'Winner required' : !values.participantIds.includes(val) ? 'Invalid winner' : null),
     },
   });
+
+  // Automatically clear predicted winner if they are no longer in participantIds
+  useEffect(() => {
+    if (form.values.predictedWinnerId && !form.values.participantIds.includes(form.values.predictedWinnerId)) {
+      form.setFieldValue('predictedWinnerId', '');
+    }
+  }, [form.values.participantIds, form.values.predictedWinnerId]);
 
   useEffect(() => {
     async function fetchData() {
@@ -188,13 +105,11 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
   const sportSpecificGames = useMemo(() => {
     if (!form.values.sport?.trim()) return [];
     const selectedSportClean = form.values.sport.trim().toLowerCase();
-
     return games.filter((g) => g.sport?.trim().toLowerCase() === selectedSportClean);
   }, [games, form.values.sport]);
 
   const calculatedOddsList = useMemo<CalculatedOdds[]>(() => {
     if (form.values.participantIds.length < 2) return [];
-
     return calculateOdds(sportSpecificGames, undefined, {
       entityLabels,
       K: 3,
@@ -241,32 +156,22 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
     });
   }, [form.values.participantIds, friends, currentUser?.id, oddsMap, probabilityMap]);
 
-  const selectedWinnerOdds = form.values.predictedWinnerId
-    ? oddsMap.get(form.values.predictedWinnerId) ||
-      (form.values.participantIds.length > 0
-        ? Number((0.92 / (1 / form.values.participantIds.length)).toFixed(2))
-        : 2.0)
-    : null;
-
-  const payout = selectedWinnerOdds ? (stake * selectedWinnerOdds).toFixed(2) : '0.00';
+  const selectedWinnerId = form.values.predictedWinnerId;
+  const selectedWinnerOption = participantCardsData.find((o) => o.id === selectedWinnerId);
   const stakeCents = stake * 100;
-  const balanceEuros = userBalanceCents / 100;
   const canAfford = stakeCents <= userBalanceCents && stake > 0;
+  const payout = selectedWinnerOption ? (stake * selectedWinnerOption.odds).toFixed(2) : '0.00';
 
   const handleSubmit = form.onSubmit(async (values) => {
-    if (!currentUser || !canAfford || !selectedWinnerOdds) return;
+    if (!currentUser || !selectedWinnerOption || !canAfford) return;
+    setLoading(true);
 
-    setSubmitting(true);
     try {
       const rawSport = values.sport.trim();
       const formattedSport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
 
       const sportDocId = formattedSport.toLowerCase().replace(/\s+/g, '-');
-      const sportDocRef = doc(
-        db,
-        environment === 'development' ? 'sports_dev' : 'sports',
-        sportDocId
-      );
+      const sportDocRef = doc(db, environment === 'development' ? 'sports_dev' : 'sports', sportDocId);
       const sportSnap = await getDoc(sportDocRef);
       if (!sportSnap.exists()) {
         await setDoc(sportDocRef, { name: formattedSport, createdAt: serverTimestamp() });
@@ -275,8 +180,6 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
       const customBetRef = doc(collection(db, CUSTOM_BETS_COLLECTION));
       const userDocRef = doc(db, USERS_COLLECTION, currentUser.id);
 
-      const winnerFriend = friends.find((f) => f.id === values.predictedWinnerId);
-      const winnerLabel = winnerFriend?.displayName || 'Custom Pick';
       const participantNames = values.participantIds.map((pId) => entityLabels[pId] || pId);
 
       const newCustomBet = {
@@ -284,7 +187,7 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         sport: formattedSport,
         participants: values.participantIds,
         predictedWinnerId: values.predictedWinnerId,
-        odds: selectedWinnerOdds,
+        odds: selectedWinnerOption.odds,
         stakeCents,
         createdBy: currentUser.id,
         status: 'active',
@@ -292,6 +195,8 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         settledAt: null,
       };
 
+      // 1. Store bet document in Firestore
+      // 2. Lock balance in Firestore user document
       await Promise.all([
         setDoc(customBetRef, newCustomBet),
         updateDoc(userDocRef, {
@@ -300,14 +205,15 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         }),
       ]);
 
+      // 3. Trigger parent callback
       if (onBetCreated) {
         onBetCreated({
           id: customBetRef.id,
           title: `${formattedSport}: Pitkäveto`,
           season: 'Custom',
           category: 'Custom Bet',
-          selectionLabel: winnerLabel,
-          odds: selectedWinnerOdds,
+          selectionLabel: selectedWinnerOption.label,
+          odds: selectedWinnerOption.odds,
           stakeCents,
           status: 'active',
           createdAt: new Date(),
@@ -316,235 +222,121 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         });
       }
 
-      notifications.show({
-        color: 'green',
-        mt: 70,
-        title: 'Success',
-        message: 'Custom bet created successfully!',
-      });
-
       form.reset();
-    } catch (err) {
-      console.error('Failed to create custom bet', err);
+    } catch (error) {
+      console.error('Failed to create custom bet:', error);
       notifications.show({
         color: 'red',
-        mt: 70,
         title: 'Error',
         message: 'Failed to create custom bet.',
       });
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   });
 
-  const slipInputStyles = {
-    label: {
-      color: VINTAGE_RED,
-      fontFamily: slipFont,
-      fontWeight: 700,
-      fontSize: 15,
-      textTransform: 'uppercase' as const,
-      letterSpacing: 0.5,
-    },
-    input: {
-      background: '#fff',
-      color: VINTAGE_INK,
-      border: `1.5px solid ${VINTAGE_RED}`,
-      borderRadius: 4,
-      fontFamily: slipFont,
-      fontSize: 16,
-      fontWeight: 600,
-    },
-    pill: { background: VINTAGE_RED, color: '#fff', fontFamily: slipFont, fontWeight: 600 },
-    dropdown: { border: `1.5px solid ${VINTAGE_RED}`, background: VINTAGE_PAPER },
-    option: { fontFamily: slipFont, fontSize: 15, color: VINTAGE_INK },
-    error: { fontFamily: slipFont },
-  };
-
-  const hasParticipants = form.values.participantIds.length > 0;
-
   return (
-    <Box
-      style={{
-        background: VINTAGE_PAPER,
-        maxWidth: 760,
-        margin: '0 auto',
-        boxShadow: '0 4px 18px rgba(0,0,0,0.25)',
-        fontFamily: slipFont,
-        color: VINTAGE_RED,
-        border: '1px solid #d8d0c5',
+    <Card 
+      withBorder 
+      p="lg" 
+      radius="lg" 
+      bg="dark.8" 
+      style={{ 
+        borderColor: 'var(--mantine-color-dark-5)',
       }}
     >
       <form onSubmit={handleSubmit}>
-        <Box style={{ background: VINTAGE_BLUE, color: '#fff', textAlign: 'center', padding: '16px 16px 14px' }}>
-          <div style={{ fontFamily: monoFont, fontSize: 11, opacity: 0.8, minHeight: 14 }}>
-            {stamp && `LUOTU ${stamp}`}
-          </div>
-          <div
-            style={{
-              fontSize: 'clamp(32px, 8vw, 54px)',
-              fontWeight: 800,
-              letterSpacing: 2,
-              lineHeight: 1.1,
-              margin: '8px 0 6px',
-              textTransform: 'uppercase',
-            }}
-          >
-            Pitkäveto
-          </div>
-          <div style={{ fontFamily: monoFont, fontSize: 11, opacity: 0.8 }}>
-            MERKITSE PANOS · SET UP A WAGER
-          </div>
-          <div style={{ textAlign: 'left', marginTop: 12, letterSpacing: 5, fontSize: 16, fontWeight: 500 }}>
-            VEDONLYÖNTI
-          </div>
-        </Box>
+        <Group justify="space-between" align="center" mb="md">
+          <Group gap="sm" align="center">
+            <IconTrophy size={20} color="#14d68f" />
+            <Text fw={700} c="white" size="md">Create Custom Wager</Text>
+          </Group>
+          <Badge variant="light" color="green" size="sm">
+            Custom Bet
+          </Badge>
+        </Group>
 
-        <Box p="md">
-          <Box mb="lg">
-            <SectionBar>LAJI • Sport</SectionBar>
-            <Box p="sm" style={{ border: `1.5px solid ${VINTAGE_RED}`, borderTop: 'none', background: '#f5f1eb' }}>
-              <Select
-                placeholder="Select or type a sport"
-                required
-                size="md"
-                data={sportOptions}
-                styles={slipInputStyles}
-                comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
-                {...form.getInputProps('sport')}
-              />
-            </Box>
-          </Box>
+        {/* INPUT SELECTORS */}
+        <Stack gap="sm" mb="md">
+          <Select
+            label="Sport"
+            placeholder="Select or type a sport"
+            required
+            size="sm"
+            data={sportOptions}
+            comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
+            {...form.getInputProps('sport')}
+          />
+          <MultiSelect
+            label="Participants"
+            placeholder="Select players involved in the bet"
+            required
+            size="sm"
+            data={friendOptions}
+            searchable
+            clearable
+            comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
+            {...form.getInputProps('participantIds')}
+          />
+        </Stack>
 
-          <Box mb="lg">
-            <SectionBar>OSALLISTUJAT • Participants</SectionBar>
-            <Box p="sm" style={{ border: `1.5px solid ${VINTAGE_RED}`, borderTop: 'none', background: '#f5f1eb' }}>
-              <MultiSelect
-                placeholder="Select players involved in the bet"
-                required
-                size="md"
-                data={friendOptions}
-                searchable
-                clearable
-                styles={slipInputStyles}
-                comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
-                {...form.getInputProps('participantIds')}
-              />
-            </Box>
-          </Box>
-
-          <Transition mounted={hasParticipants} transition="fade-down" duration={220} timingFunction="ease">
-            {(styles) => (
-              <Box mb="lg" style={styles}>
-                <SectionBar
-                  right={
-                    form.values.sport ? (
-                      <span style={{ fontFamily: monoFont, fontSize: 11, fontWeight: 400 }}>
-                        {sportSpecificGames.length} {form.values.sport} match(es)
-                      </span>
-                    ) : null
-                  }
+        {participantCardsData.length === 0 ? (
+          <Text size="sm" c="dimmed" ta="center" py="md">Select at least 2 participants to set up odds.</Text>
+        ) : (
+          <SimpleGrid cols={{ base: 2, sm: 3, md: 3 }} spacing="sm">
+            {participantCardsData.map((opt) => {
+              const isSelected = selectedWinnerId === opt.id;
+              return (
+                <UnstyledButton
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    form.setFieldValue('predictedWinnerId', isSelected ? '' : opt.id);
+                  }}
+                  py="sm"
+                  px="md"
+                  style={{
+                    borderRadius: '8px',
+                    border: isSelected ? '1.5px solid #14d68f' : '1px solid var(--mantine-color-dark-4)',
+                    backgroundColor: isSelected ? 'rgba(20, 214, 143, 0.15)' : 'var(--mantine-color-dark-7)',
+                    position: 'relative',
+                    cursor: 'pointer',
+                  }}
                 >
-                  VOITTAJA • Predicted Winner
-                </SectionBar>
-
-                <Box p="sm" style={{ border: `1.5px solid ${VINTAGE_RED}`, borderTop: 'none', background: '#f5f1eb' }}>
-                  <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="md">
-                    {participantCardsData.map((opt, idx) => {
-                      const isSelected = form.values.predictedWinnerId === opt.id;
-                      return (
-                        <UnstyledButton
-                          key={opt.id}
-                          onClick={() => {
-                            form.setFieldValue('predictedWinnerId', isSelected ? '' : opt.id);
-                          }}
-                          style={{
-                            textAlign: 'left',
-                            padding: 10,
-                            border: `1.5px solid ${isSelected ? VINTAGE_RED : 'rgba(179, 36, 60, 0.25)'}`,
-                            borderRadius: 4,
-                            background: isSelected ? VINTAGE_RED_SOFT : '#fff',
-                            cursor: 'pointer',
-                            transition: 'background-color 0.15s ease, border-color 0.15s ease',
-                          }}
-                        >
-                          <Group justify="space-between" align="center" mb={4}>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: VINTAGE_RED }}>
-                              KOHDE {idx + 1}
-                            </span>
-                            <TickBox label="" marked={isSelected} size={16} />
-                          </Group>
-
-                          <Text
-                            truncate
-                            style={{ fontFamily: slipFont, fontWeight: 700, color: VINTAGE_INK, fontSize: 16 }}
-                            mb={8}
-                          >
-                            {opt.label}
-                          </Text>
-
-                          <Group justify="space-between" align="baseline">
-                            <span style={{ fontSize: 12, color: VINTAGE_RED }}>
-                              {(opt.probability * 100).toFixed(0)}%
-                            </span>
-                            <span
-                              style={{
-                                fontFamily: monoFont,
-                                fontWeight: 700,
-                                fontSize: 18,
-                                color: VINTAGE_INK,
-                              }}
-                            >
-                              {opt.odds.toFixed(2)}
-                            </span>
-                          </Group>
-                        </UnstyledButton>
-                      );
-                    })}
-                  </SimpleGrid>
-
-                  {form.errors.predictedWinnerId && (
-                    <Text mt="xs" style={{ color: VINTAGE_RED, fontWeight: 700, fontFamily: slipFont }}>
-                      ▮ {form.errors.predictedWinnerId}
-                    </Text>
-                  )}
-                </Box>
-              </Box>
-            )}
-          </Transition>
-
-          <Box>
-            <SectionBar
-              right={
-                <span style={{ fontFamily: monoFont, fontSize: 12, fontWeight: 600 }}>
-                  Return: €{payout}
-                </span>
-              }
-            >
-              PANOS • Stake & Odds
-            </SectionBar>
-            <Box p="sm" style={{ border: `1.5px solid ${VINTAGE_RED}`, borderTop: 'none', background: '#f5f1eb' }}>
-              <Stack gap="md">
-                {!canAfford && (
-                  <Alert
-                    variant="light"
-                    color="red"
-                    title="Insufficient Balance"
-                    icon={<IconAlertCircle size={16} />}
-                    radius="sm"
-                  >
-                    Your stake exceeds your available balance (€{balanceEuros.toFixed(2)}).
-                  </Alert>
-                )}
-
-                <Group justify="space-between" align="center">
-                  <div>
-                    <div style={{ fontSize: 13, color: VINTAGE_RED, fontWeight: 600 }}>Kerroin • Odds</div>
-                    <div style={{ fontFamily: monoFont, fontSize: 26, fontWeight: 700, color: VINTAGE_INK }}>
-                      {selectedWinnerOdds ? selectedWinnerOdds.toFixed(2) : '—'}
+                  {isSelected && (
+                    <div style={{ position: 'absolute', top: 6, right: 6, color: '#14d68f' }}>
+                      <IconCheck size={14} stroke={3} />
                     </div>
-                  </div>
+                  )}
+                  <Text size="sm" fw={600} c={isSelected ? 'white' : 'gray.2'} truncate pr={16}>
+                    {opt.label}
+                  </Text>
+                  <Group justify="space-between" align="baseline" mt={4}>
+                    <Text size="xs" c="dimmed">{(opt.probability * 100).toFixed(0)}%</Text>
+                    <Text size="md" fw={800} c={isSelected ? '#14d68f' : 'yellow.4'} style={{ fontFamily: 'monospace' }}>
+                      {opt.odds.toFixed(2)}
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+              );
+            })}
+          </SimpleGrid>
+        )}
 
+        <Collapse expanded={!!selectedWinnerOption}>
+          {selectedWinnerOption && (
+            <Paper p="sm" radius="md" bg="dark.9" withBorder mt="md" style={{ borderColor: '#14d68f' }}>
+              <Stack gap="sm">
+                <Group justify="space-between" align="center">
+                  <Text size="sm" fw={600} c="white">
+                    <span style={{ color: '#14d68f' }}>{selectedWinnerOption.label}</span> (@{selectedWinnerOption.odds.toFixed(2)})
+                  </Text>
+                  <Text fw={800} c="green.4" size="sm" style={{ fontFamily: 'monospace' }}>
+                    Return: €{payout}
+                  </Text>
+                </Group>
+
+                <Group justify="space-between" align="center" gap="sm">
                   <Group gap={6}>
                     {STAKES.map((amt) => {
                       const exceedsBalance = amt * 100 > userBalanceCents;
@@ -554,17 +346,10 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
                           size="xs"
                           disabled={exceedsBalance}
                           variant={stake === amt ? 'filled' : 'outline'}
-                          color={stake === amt ? 'dark' : 'gray'}
+                          color={stake === amt ? 'green' : 'dark'}
                           onClick={() => setStake(amt)}
                           radius="sm"
-                          style={{
-                            borderColor: VINTAGE_RED,
-                            backgroundColor: stake === amt ? VINTAGE_RED : 'transparent',
-                            color: stake === amt ? '#fff' : VINTAGE_RED,
-                            fontFamily: monoFont,
-                            fontWeight: 700,
-                            opacity: exceedsBalance ? 0.4 : 1,
-                          }}
+                          style={{ opacity: exceedsBalance ? 0.4 : 1 }}
                         >
                           €{amt}
                         </Button>
@@ -575,53 +360,29 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
                   <NumberInput
                     size="sm"
                     min={1}
-                    max={balanceEuros}
                     value={stake}
                     onChange={(val) => setStake(Number(val) || 0)}
-                    style={{ width: '100px' }}
-                    styles={{
-                      input: {
-                        fontWeight: 700,
-                        fontFamily: monoFont,
-                        borderColor: VINTAGE_RED,
-                        color: VINTAGE_INK,
-                        backgroundColor: VINTAGE_PAPER,
-                      },
-                    }}
+                    style={{ width: '90px' }}
+                    styles={{ input: { fontWeight: 700 } }}
                   />
-                </Group>
 
-                <Button
-                  type="submit"
-                  fullWidth
-                  disabled={submitting || !selectedWinnerOdds || !canAfford}
-                  loading={submitting}
-                  style={{
-                    background: VINTAGE_RED,
-                    color: '#fff',
-                    padding: '10px',
-                    fontFamily: slipFont,
-                    fontWeight: 800,
-                    fontSize: 18,
-                    letterSpacing: 1,
-                    textTransform: 'uppercase',
-                    borderRadius: 3,
-                    border: `2px solid ${VINTAGE_RED}`,
-                    opacity: submitting || !selectedWinnerOdds || !canAfford ? 0.5 : 1,
-                    cursor: submitting || !selectedWinnerOdds || !canAfford ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  {submitting
-                    ? 'Lähetetään…'
-                    : !canAfford
-                    ? 'Insufficient Funds'
-                    : `CREATE CUSTOM BET`}
-                </Button>
+                  <Button 
+                    type="submit"
+                    color="green" 
+                    size="sm"
+                    fw={700}
+                    radius="sm"
+                    loading={loading}
+                    disabled={!canAfford}
+                  >
+                    {canAfford ? `Bet €${stake}` : 'No funds'}
+                  </Button>
+                </Group>
               </Stack>
-            </Box>
-          </Box>
-        </Box>
+            </Paper>
+          )}
+        </Collapse>
       </form>
-    </Box>
+    </Card>
   );
 }

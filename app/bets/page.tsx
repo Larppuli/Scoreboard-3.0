@@ -94,9 +94,9 @@ export default function BettingPage() {
 
             return {
               id: docSnap.id,
-              title: `${data.sport}: Custom Bet`,
+              title: `Who will win the next ${data.sport} match?`,
               season: 'Custom',
-              category: 'Custom Bet',
+              category: 'Pitkäveto',
               selectionLabel: winnerLabel,
               odds: data.odds,
               stakeCents: data.stakeCents || 0,
@@ -225,10 +225,10 @@ export default function BettingPage() {
                 userBalanceCents={balanceCents}
                 entityLabels={entityLabels}
                 onPlaceBet={async (posId, optId, stakeCents, newBet) => {
+                  setBalanceCents((prev) => Math.max(0, prev - stakeCents));
                   setLockedCents((prev) => prev + stakeCents);
 
                   if (newBet) {
-                    // Ensure the new bet has a unique ID if it came without one
                     const betWithId = {
                       ...newBet,
                       id: newBet.id || `bet-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
@@ -252,10 +252,10 @@ export default function BettingPage() {
             games={games} 
             userBalanceCents={balanceCents} 
             onBetCreated={(newBet) => {
-              setBalanceCents((prev) => prev - newBet.stakeCents);
+              setBalanceCents((prev) => Math.max(0, prev - newBet.stakeCents));
               setLockedCents((prev) => prev + newBet.stakeCents);
               setMyBets((prev) => [newBet, ...prev]);
-              setActiveTab('my-bets'); // Instantly switch tab to show the bet
+              setActiveTab('my-bets');
             }}
           />
         </Tabs.Panel>
