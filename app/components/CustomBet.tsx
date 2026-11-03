@@ -108,44 +108,48 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
     return games.filter((g) => g.sport?.trim().toLowerCase() === selectedSportClean);
   }, [games, form.values.sport]);
 
-  const calculatedOddsList = useMemo<CalculatedOdds[]>(() => {
-    if (form.values.participantIds.length < 2) return [];
-    return calculateOdds(sportSpecificGames, undefined, {
+  // Guaranteed Normalized Odds & Probabilities Calculation
+  const participantCardsData = useMemo(() => {
+    const pIds = form.values.participantIds;
+    const numParticipants = pIds.length;
+    if (numParticipants < 2) return [];
+
+    // 1. Get raw calculation from utility or fall back evenly
+    const rawOddsList = calculateOdds(sportSpecificGames, undefined, {
       entityLabels,
+      participants: pIds,
       K: 3,
       temperature: 0.35,
     });
-  }, [sportSpecificGames, form.values.participantIds, entityLabels]);
 
-  const oddsMap = useMemo(() => {
-    const map = new Map<string, number>();
-    calculatedOddsList.forEach((item) => map.set(item.id, item.odds));
-    return map;
-  }, [calculatedOddsList]);
+    const oddsMap = new Map<string, number>();
+    const probMap = new Map<string, number>();
+    rawOddsList.forEach((item) => {
+      oddsMap.set(item.id, item.odds);
+      probMap.set(item.id, item.probability);
+    });
 
-  const probabilityMap = useMemo(() => {
-    const map = new Map<string, number>();
-    calculatedOddsList.forEach((item) => map.set(item.id, item.probability));
-    return map;
-  }, [calculatedOddsList]);
+    // Extract raw probabilities for selected participants
+    const rawProbs = pIds.map((pId) => probMap.get(pId) ?? (1 / numParticipants));
+    
+    // 2. Normalize probabilities so they strictly sum to 1.0 (100%)
+    const totalProb = rawProbs.reduce((sum, p) => sum + p, 0);
+    const normalizedProbs = totalProb > 0 
+      ? rawProbs.map((p) => p / totalProb) 
+      : rawProbs.map(() => 1 / numParticipants);
 
-  const friendOptions = friends.map((f) => ({
-    value: f.id,
-    label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
-  }));
+    // 3. Recompute decimal odds based on Mantine/Pitkäveto 92% payout margin rules (margin / normalizedProbability)
+    const MARGIN = 0.92;
 
-  const participantCardsData = useMemo(() => {
-    const numParticipants = form.values.participantIds.length;
-    const defaultProb = numParticipants > 0 ? 1 / numParticipants : 0.5;
-    const defaultOdds = numParticipants > 0 ? Number((0.92 / defaultProb).toFixed(2)) : 2.0;
-
-    return form.values.participantIds.map((pId) => {
+    return pIds.map((pId, idx) => {
       const friend = friends.find((f) => f.id === pId);
       const name = friend?.displayName || 'Unknown';
       const isYou = pId === currentUser?.id ? ' (You)' : '';
 
-      const odds = oddsMap.get(pId) ?? defaultOdds;
-      const prob = probabilityMap.get(pId) ?? defaultProb;
+      const prob = normalizedProbs[idx];
+      // Prevent division by zero and compute fair margin-adjusted odds
+      const calculatedOdds = prob > 0 ? Number((MARGIN / prob).toFixed(2)) : 2.0;
+      const odds = oddsMap.get(pId) ?? calculatedOdds;
 
       return {
         id: pId,
@@ -154,7 +158,12 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         probability: prob,
       };
     });
-  }, [form.values.participantIds, friends, currentUser?.id, oddsMap, probabilityMap]);
+  }, [form.values.participantIds, sportSpecificGames, entityLabels, friends, currentUser?.id]);
+
+    const friendOptions = friends.map((f) => ({
+    value: f.id,
+    label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
+  }));
 
   const selectedWinnerId = form.values.predictedWinnerId;
   const selectedWinnerOption = participantCardsData.find((o) => o.id === selectedWinnerId);
@@ -195,8 +204,6 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         settledAt: null,
       };
 
-      // 1. Store bet document in Firestore
-      // 2. Lock balance in Firestore user document
       await Promise.all([
         setDoc(customBetRef, newCustomBet),
         updateDoc(userDocRef, {
@@ -205,13 +212,12 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
         }),
       ]);
 
-      // 3. Trigger parent callback
       if (onBetCreated) {
         onBetCreated({
           id: customBetRef.id,
-          title: `${formattedSport}: Pitkäveto`,
+          title: `Who will win the next ${formattedSport} match?`,
           season: 'Custom',
-          category: 'Custom Bet',
+          category: 'Pitkäveto',
           selectionLabel: selectedWinnerOption.label,
           odds: selectedWinnerOption.odds,
           stakeCents,

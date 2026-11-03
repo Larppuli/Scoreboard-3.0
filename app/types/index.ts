@@ -248,6 +248,8 @@ export interface OddsCalculationOptions {
   /** Optional custom labels map for player IDs */
   entityLabels?: Record<string, string>;
   endDate?: string;
+  /** Optional explicit list of participants to calculate odds for */
+  participants?: string[];
 }
 
 export type BetStatus = 'active' | 'won' | 'lost';
