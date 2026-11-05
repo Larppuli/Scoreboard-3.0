@@ -1,9 +1,5 @@
 import { GameDoc, CalculatedOdds, OddsCalculationOptions } from "@/app/types";
 
-/**
- * Calculates Bayesian smoothed, field-size weighted decimal odds 
- * for each unique player present across games or explicit participants list.
- */
 export function calculateOdds(
   games: GameDoc[],
   endDate?: string,
@@ -16,32 +12,31 @@ export function calculateOdds(
     minOdds = 1.05,
     maxOdds = 50.0,
     entityLabels = {},
-    participants = [], // <-- Added explicit participants option
+    participants = [],
   } = options;
 
-  // Extract all unique player IDs from games AND/OR the explicit participants list
+  // FIX: If explicit participants are provided, ONLY use them. 
+  // Otherwise, fall back to extracting unique participants from games.
   const uniquePlayerIds = Array.from(
-    new Set([
-      ...(games || []).flatMap((game) => game.participants || []),
-      ...participants,
-    ])
+    new Set(
+      participants.length > 0 
+        ? participants 
+        : (games || []).flatMap((game) => game.participants || [])
+    )
   );
 
   if (uniquePlayerIds.length === 0) return [];
 
-  // Construct entities dynamically from the unique participants
   const entities = uniquePlayerIds.map((id) => ({
     id,
     label: entityLabels[id] || id,
   }));
 
-  // Track raw score sums and game counts per entity
   const stats: Record<string, { scoreSum: number; gamesPlayed: number }> = {};
   entities.forEach((entity) => {
     stats[entity.id] = { scoreSum: 0, gamesPlayed: 0 };
   });
 
-  // 1. Process match results with field-size difficulty weighting (if games exist)
   if (games && games.length > 0) {
     games.forEach((game) => {
       const gameParticipants = game.participants || [];
@@ -52,6 +47,7 @@ export function calculateOdds(
       const expectedWinRate = 1 / N;
 
       gameParticipants.forEach((pId) => {
+        // Only track stats for entities currently in our active selection
         if (!stats[pId]) return;
 
         stats[pId].gamesPlayed += 1;
@@ -65,14 +61,12 @@ export function calculateOdds(
     });
   }
 
-  // 2. Compute Bayesian Adjusted Ratings
   const adjustedRatings: Record<string, number> = {};
   entities.forEach((entity) => {
     const { scoreSum, gamesPlayed } = stats[entity.id] || { scoreSum: 0, gamesPlayed: 0 };
     adjustedRatings[entity.id] = scoreSum / (gamesPlayed + K);
   });
 
-  // 3. Calculate time-sensitivity factor based on time remaining until endDate
   let timeFactor = 1.0;
   if (endDate) {
     const now = new Date().getTime();
@@ -104,8 +98,6 @@ export function calculateOdds(
 
   const effectiveTemperature = temperature * timeFactor;
 
-  // 4. Apply Softmax to map ratings to probabilities
-// 4. Apply Softmax to map ratings to probabilities
   const expScores: Record<string, number> = {};
   let totalExp = 0;
 
@@ -115,10 +107,10 @@ export function calculateOdds(
     totalExp += expVal;
   });
 
-  // 5. Convert probabilities into decimal odds
   return entities.map((entity) => {
     const prob = totalExp > 0 ? expScores[entity.id] / totalExp : 1 / entities.length;
-    const rawOdds = margin / prob;
+    const fairOdds = 1 / prob;
+    const rawOdds = fairOdds * margin;
     const clampedOdds = Math.min(Math.max(rawOdds, minOdds), maxOdds);
 
     return {
