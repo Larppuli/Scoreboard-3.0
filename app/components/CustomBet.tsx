@@ -279,7 +279,6 @@ export function CustomBet({ games = [], userBalanceCents = 0, onBetCreated }: Cu
             required
             size="sm"
             data={friendOptions}
-            searchable
             clearable
             comboboxProps={{ transitionProps: { transition: 'fade-down', duration: 200 } }}
             {...form.getInputProps('participantIds')}
