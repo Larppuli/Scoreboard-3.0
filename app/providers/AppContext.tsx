@@ -1,49 +1,80 @@
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { Season, Game, CustomBetDoc, PlacedBet, FriendshipDoc } from '@/app/types';
+import { useAuth } from '@/lib/firebase/AuthProvider';
+import { Season, Game, CustomBetDoc, PlacedBet, FriendshipDoc, UserDoc } from '@/app/types';
 
 interface AppContextType {
   userMap: Map<string, string>;
+  userDoc: UserDoc | null;
   activeSeason: Season | null;
   games: Game[];
   customBets: CustomBetDoc[];
+  bets: PlacedBet[];
   friendshipRequests: FriendshipDoc[];
+  sports: string[];
   loading: boolean;
 }
 
 const AppContext = createContext<AppContextType>({
   userMap: new Map(),
+  userDoc: null,
   activeSeason: null,
   games: [],
   customBets: [],
+  bets: [],
   friendshipRequests: [],
+  sports: [],
   loading: true,
 });
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [userMap, setUserMap] = useState<Map<string, string>>(new Map());
+  const [userDoc, setUserDoc] = useState<UserDoc | null>(null);
   const [activeSeason, setActiveSeason] = useState<Season | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [customBets, setCustomBets] = useState<CustomBetDoc[]>([]);
+  const [bets, setBets] = useState<PlacedBet[]>([]);
   const [friendshipRequests, setFriendshipRequests] = useState<FriendshipDoc[]>([]);
+  const [sports, setSports] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
 
+  // 1. Current User Document Listener (Balance, locked cents, etc.)
+  useEffect(() => {
+    if (!user?.id) {
+      setUserDoc(null);
+      return;
+    }
+
+    const userCollection = environment === 'development' ? 'users_dev' : 'users';
+    const userRef = doc(db, userCollection, user.id);
+
+    const unsubUser = onSnapshot(userRef, (docSnap) => {
+      if (docSnap.exists()) {
+        setUserDoc({ id: docSnap.id, ...(docSnap.data() as any) });
+      } else {
+        setUserDoc(null);
+      }
+    });
+
+    return () => unsubUser();
+  }, [user?.id, environment]);
+
+  // 2. Global Collection Listeners
   useEffect(() => {
     let usersLoaded = false;
     let seasonsLoaded = false;
     let gamesLoaded = false;
-    let friendshipRequestsLoaded = false;
-    let betsLoaded = false;
 
     const checkLoading = () => {
       if (usersLoaded && seasonsLoaded && gamesLoaded) setLoading(false);
     };
 
-    // 1. Users Listener
+    // Users Listener (For mapping user IDs to display names)
     const usersRef = collection(db, environment === 'development' ? 'users_dev' : 'users');
     const unsubUsers = onSnapshot(usersRef, (snapshot) => {
       const uMap = new Map<string, string>();
@@ -56,7 +87,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       checkLoading();
     });
 
-    // 2. Seasons Listener
+    // Seasons Listener
     const seasonsRef = collection(db, environment === 'development' ? 'seasons_dev' : 'seasons');
     const unsubSeasons = onSnapshot(seasonsRef, (snapshot) => {
       let foundActive: Season | null = null;
@@ -71,7 +102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       checkLoading();
     });
 
-    // 3. All Games Listener
+    // Games Listener
     const gamesRef = collection(db, environment === 'development' ? 'games_dev' : 'games');
     const gamesQuery = query(gamesRef, orderBy('date', 'desc'));
     const unsubGames = onSnapshot(gamesQuery, (snapshot) => {
@@ -84,42 +115,86 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       checkLoading();
     });
 
-    // 4. All custom bets listener
-    const betsRef = collection(db, environment === 'development' ? 'custom_bets_dev' : 'custom_bets');
-    const gamesQueryBets = query(betsRef, orderBy('createdAt', 'desc'));
-    const unsubBets = onSnapshot(gamesQueryBets, (snapshot) => {
+    // Custom Bets Listener
+    const customBetsRef = collection(db, environment === 'development' ? 'custom_bets_dev' : 'custom_bets');
+    const customBetsQuery = query(customBetsRef, orderBy('createdAt', 'desc'));
+    const unsubCustomBets = onSnapshot(customBetsQuery, (snapshot) => {
       const fetchedBets: CustomBetDoc[] = [];
       snapshot.forEach((docSnap) => {
         fetchedBets.push({ ...(docSnap.data() as any), id: docSnap.id });
       });
       setCustomBets(fetchedBets);
-      betsLoaded = true;
-      checkLoading();
     });
 
-        // 4. All friendship listener
-    const friendshipRef = collection(db, environment === 'development' ? 'friendships_dev' : 'friendships');
+    // Placed Bets Listener
+    const betsRef = collection(db, environment === 'development' ? 'bets_dev' : 'bets');
+    const betsQuery = query(betsRef, orderBy('createdAt', 'desc'));
+    const unsubBets = onSnapshot(betsQuery, (snapshot) => {
+      const fetchedBets: PlacedBet[] = [];
+      snapshot.forEach((docSnap) => {
+        fetchedBets.push({ ...(docSnap.data() as any), id: docSnap.id });
+      });
+      setBets(fetchedBets);
+    });
+
+    // Sports Listener
+    const sportsRef = collection(db, environment === 'development' ? 'sports_dev' : 'sports');
+    const unsubSports = onSnapshot(sportsRef, (snapshot) => {
+      const fetchedSports: string[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data.name) {
+          fetchedSports.push(data.name);
+        }
+      });
+      setSports(fetchedSports);
+    });
+
+    // 6. All friendship listener
+    const friendshipRef = collection(
+      db,
+      environment === 'development' ? 'friendships_dev' : 'friendships'
+    );
+
     const unsubFriendshipRequests = onSnapshot(friendshipRef, (snapshot) => {
       const fetchedRequests: FriendshipDoc[] = [];
+
       snapshot.forEach((docSnap) => {
-        fetchedRequests.push({ ...(docSnap.data() as any), id: docSnap.id });
+        // Cast docSnap.data() as FriendshipDoc so TS allows spreading docSnap.id alongside it
+        fetchedRequests.push({
+          id: docSnap.id,
+          ...(docSnap.data() as FriendshipDoc),
+        } as FriendshipDoc);
       });
+
       setFriendshipRequests(fetchedRequests);
-      friendshipRequestsLoaded = true;
-      checkLoading();
     });
 
     return () => {
       unsubUsers();
       unsubSeasons();
       unsubGames();
+      unsubCustomBets();
       unsubBets();
+      unsubSports();
       unsubFriendshipRequests();
     };
   }, [environment]);
 
   return (
-    <AppContext.Provider value={{ userMap, activeSeason, games, loading, customBets, friendshipRequests }}>
+    <AppContext.Provider
+      value={{
+        userMap,
+        userDoc,
+        activeSeason,
+        games,
+        customBets,
+        bets,
+        sports,
+        friendshipRequests,
+        loading,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

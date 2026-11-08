@@ -1,16 +1,15 @@
 // app/stats/SeasonCard.tsx
 'use client';
-import { useEffect, useState } from 'react';
+
 import { 
   Card, Group, Title, Badge, Text, ThemeIcon, 
-  Skeleton, Box, Stack 
+  Box, Stack 
 } from '@mantine/core';
 import { 
   IconTrophy, IconCalendar, IconClock, 
   IconBallFootball, IconChevronRight 
 } from '@tabler/icons-react';
-import { doc, getDoc, collection, query, where, getCountFromServer } from 'firebase/firestore';
-import { db } from '@/lib/firebase/client';
+import { useApp } from '@/app/providers/AppContext';
 import { Season, SeasonCardProps } from '@/app/types';
 
 function formatDate(timestamp: Season['startDate']): string {
@@ -44,47 +43,21 @@ function getDaysLeft(endDateProp: Season['endDate']): number | null {
 }
 
 export function SeasonCard({ season, onClick }: SeasonCardProps) {
+  // 1. Consume userMap and games from AppContext
+  const { userMap, games } = useApp();
+
   const isActive = season.status === 'active';
   const daysLeft = isActive ? getDaysLeft(season.endDate) : null;
 
-  const [winnerName, setWinnerName] = useState<string | null>(null);
-  const [gameCount, setGameCount] = useState<number | null>(null);
-  const [loadingDetails, setLoadingDetails] = useState(true);
+  // 2. Compute game count directly from global games list
+  const gameCount = games.filter((game) => game.seasonId === season.id).length;
 
-  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+  // 3. Resolve winner display name synchronously from global userMap
+  const winnerName = season.winnerId 
+    ? userMap.get(season.winnerId) || 'Unknown User'
+    : null;
 
-  useEffect(() => {
-    async function fetchSeasonDetails() {
-      try {
-        setLoadingDetails(true);
-
-        if (season.status === 'closed' && season.winnerId) {
-          const userDoc = await getDoc(doc(db, environment === 'development' ? 'users_dev' : 'users', season.winnerId));
-          if (userDoc.exists()) {
-            const data = userDoc.data();
-            setWinnerName(data.displayName || data.name || 'Unknown User');
-          } else {
-            setWinnerName('No winner');
-          }
-        }
-
-        const gamesRef = collection(db, environment === 'development' ? 'games_dev' : 'games');
-        const q = query(gamesRef, where('seasonId', '==', season.id));
-        const snapshot = await getCountFromServer(q);
-        setGameCount(snapshot.data().count);
-      } catch (err) {
-        console.error('Failed to fetch season details', err);
-        if (season.status === 'closed') setWinnerName('No winner');
-        setGameCount(0);
-      } finally {
-        setLoadingDetails(false);
-      }
-    }
-
-    fetchSeasonDetails();
-  }, [season.id, season.status, season.winnerId]);
-
-  const hasWinner = season.winnerId && winnerName && winnerName !== 'No winner';
+  const hasWinner = Boolean(season.winnerId && winnerName);
 
   return (
     <Card
@@ -174,13 +147,9 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
 
           <Group gap={6} wrap="nowrap">
             <IconBallFootball size={14} color="var(--mantine-color-blue-4)" style={{ flexShrink: 0 }} />
-            {loadingDetails ? (
-              <Skeleton height={14} width={30} radius="xs" />
-            ) : (
-              <Text size="xs" fw={700} c="gray.3">
-                {gameCount ?? 0} {gameCount === 1 ? 'game' : 'games'}
-              </Text>
-            )}
+            <Text size="xs" fw={700} c="gray.3">
+              {gameCount} {gameCount === 1 ? 'game' : 'games'}
+            </Text>
           </Group>
         </Group>
       </Box>
@@ -205,13 +174,9 @@ export function SeasonCard({ season, onClick }: SeasonCardProps) {
               </Text>
             </Group>
 
-            {loadingDetails ? (
-              <Skeleton height={14} width={70} radius="xs" />
-            ) : (
-              <Text size="xs" fw={700} c={hasWinner ? 'white' : 'dimmed'} truncate maw={160}>
-                {season.winnerId ? (winnerName || 'Unknown') : 'No winner'}
-              </Text>
-            )}
+            <Text size="xs" fw={700} c={hasWinner ? 'white' : 'dimmed'} truncate maw={160}>
+              {hasWinner ? winnerName : 'No winner'}
+            </Text>
           </Group>
         </Box>
       )}

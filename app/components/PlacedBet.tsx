@@ -1,14 +1,17 @@
 'use client';
 
 import { Card, Text, Group, Badge, Box } from '@mantine/core';
-import { IconTicket, IconCheck, IconX, IconClock, IconUsers } from '@tabler/icons-react';
+import { IconTicket, IconCheck, IconX, IconClock, IconUsers, IconUser } from '@tabler/icons-react';
 import { PlacedBetCardProps } from '@/app/types';
 
 const mono = { fontVariantNumeric: 'tabular-nums' } as const;
 
-export function PlacedBetCard({ bet }: PlacedBetCardProps) {
+// Optional ownerName: when set (e.g. on the Friends' Bets tab), the card shows who placed the bet
+type Props = PlacedBetCardProps & { ownerName?: string };
+
+export function PlacedBetCard({ bet, ownerName }: Props) {
   const { title, category, selectionLabel, odds, stakeCents, status, createdAt, participants, settledAt } = bet;
-  
+
   const stakeEuros = stakeCents / 100;
   const potentialPayoutEuros = stakeEuros * odds;
 
@@ -35,7 +38,7 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
   const isCustomBet = category === 'Custom Bet' || (participants && participants.length > 0);
 
   // Modern Casino / Sportsbook UI configuration
-  const statusConfig = {
+  const statusConfigs = {
     active: {
       badgeBg: 'rgba(59, 130, 246, 0.15)',
       badgeColor: 'blue',
@@ -57,21 +60,41 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
       icon: IconX,
       textColor: 'red.4',
     },
-  }[status];
+  } as const;
+
+  // Fallback so unknown statuses (void, cancelled, ...) don't crash the card
+  const statusConfig =
+    statusConfigs[status as keyof typeof statusConfigs] ?? {
+      badgeBg: 'rgba(134, 142, 150, 0.15)',
+      badgeColor: 'gray',
+      badgeText: String(status || 'Closed'),
+      icon: IconClock,
+      textColor: 'gray.4',
+    };
 
   const StatusIcon = statusConfig.icon;
 
   return (
-    <Card 
-      withBorder 
-      p="md" 
-      radius="lg" 
-      bg="dark.8" 
-      style={{ 
+    <Card
+      withBorder
+      p="md"
+      radius="lg"
+      bg="dark.8"
+      style={{
         borderColor: 'var(--mantine-color-dark-5)',
         boxShadow: '0 4px 20px rgba(0, 0, 0, 0.25)',
       }}
     >
+      {/* Who placed the bet (friends' bets only) */}
+      {ownerName && (
+        <Group gap={6} align="center" mb={10}>
+          <IconUser size={16} color="var(--mantine-color-yellow-4)" />
+          <Text size="sm" fw={800} c="yellow.4">
+            {ownerName}
+          </Text>
+        </Group>
+      )}
+
       {/* Top Header: Category & Modern Status Badge */}
       <Group justify="space-between" align="center" mb={10}>
         <Group gap={6} align="center">
@@ -81,10 +104,10 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
           </Text>
         </Group>
 
-        <Badge 
-          variant="light" 
-          color={statusConfig.badgeColor} 
-          size="sm" 
+        <Badge
+          variant="light"
+          color={statusConfig.badgeColor}
+          size="sm"
           radius="sm"
           leftSection={<StatusIcon size={12} />}
           style={{ fontWeight: 700 }}
@@ -99,13 +122,13 @@ export function PlacedBetCard({ bet }: PlacedBetCardProps) {
       </Text>
 
       {/* Selection & Odds Tile */}
-      <Box 
-        p="sm" 
-        mb="md" 
-        style={{ 
-          backgroundColor: 'var(--mantine-color-dark-7)', 
+      <Box
+        p="sm"
+        mb="md"
+        style={{
+          backgroundColor: 'var(--mantine-color-dark-7)',
           borderRadius: '10px',
-          border: '1px solid var(--mantine-color-dark-6)'
+          border: '1px solid var(--mantine-color-dark-6)',
         }}
       >
         <Group justify="space-between" align="center">

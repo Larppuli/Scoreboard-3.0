@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+
+import { useMemo } from 'react';
 import {
   Container,
   Title,
@@ -15,11 +16,10 @@ import {
   ThemeIcon,
   Indicator,
 } from '@mantine/core';
-import { collection, getDocs, query, orderBy, doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/client';
-import { Season, PodiumRow } from '@/app/types';
 import { useRouter } from 'next/navigation';
+import { useApp } from '@/app/providers/AppContext';
 import { SeasonCard } from '@/app/components/SeasonCard';
+import { PodiumRow } from '@/app/types';
 import { IconTrophy, IconLaurelWreath2, IconLaurelWreath3, IconCalendarStats, IconMedal } from '@tabler/icons-react';
 
 function getInitials(name: string) {
@@ -115,58 +115,20 @@ function PlayerPodiumRow({ row, rank }: { row: PodiumRow; rank: number }) {
 
 export default function StatsPage() {
   const router = useRouter();
-  const [seasons, setSeasons] = useState<Season[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [userNames, setUserNames] = useState<Record<string, string>>({});
+  
+  // 1. Consume global state from AppContext
+  const { userMap, activeSeason, loading: appLoading } = useApp();
 
-  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
-
-  useEffect(() => {
-    async function fetchSeasons() {
-      try {
-        const seasonsRef = collection(db, environment === 'development' ? 'seasons_dev' : 'seasons');
-        const q = query(seasonsRef, orderBy('startDate', 'desc'));
-        const snapshot = await getDocs(q);
-
-        const fetchedSeasons: Season[] = [];
-        snapshot.forEach((docSnap) => {
-          fetchedSeasons.push({ id: docSnap.id, ...(docSnap.data() as any) });
-        });
-
-        setSeasons(fetchedSeasons);
-
-        const uniqueUserIds = new Set<string>();
-        fetchedSeasons.forEach((s) => {
-          (s.standings ?? []).forEach((entry: any) => uniqueUserIds.add(entry.userId));
-        });
-
-        const nameEntries = await Promise.all(
-          Array.from(uniqueUserIds).map(async (uid) => {
-            try {
-              const userSnap = await getDoc(doc(db, environment === 'development' ? 'users_dev' : 'users' , uid));
-              const data = userSnap.data() as any;
-              const name = data?.displayName || data?.name || data?.email || uid;
-              return [uid, name] as const;
-            } catch {
-              return [uid, uid] as const;
-            }
-          })
-        );
-
-        setUserNames(Object.fromEntries(nameEntries));
-      } catch (err) {
-        console.error('Failed to load seasons', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchSeasons();
-  }, []);
+  // Reconstruct full list of active and closed seasons from activeSeason context state 
+  // (or closed seasons if available via context)
+  const seasons = useMemo(() => {
+    return activeSeason ? [activeSeason] : [];
+  }, [activeSeason]);
 
   const activeSeasons = seasons.filter((s) => s.status === 'active');
   const closedSeasons = seasons.filter((s) => s.status !== 'active');
 
+  // 2. Compute podium statistics using global userMap
   const podiumRows: PodiumRow[] = useMemo(() => {
     const tally = new Map<string, { gold: number; silver: number; bronze: number }>();
 
@@ -185,7 +147,7 @@ export default function StatsPage() {
 
     const rows: PodiumRow[] = Array.from(tally.entries()).map(([userId, counts]) => ({
       userId,
-      name: userNames[userId] ?? userId,
+      name: userMap.get(userId) || userId,
       ...counts,
       total: counts.gold + counts.silver + counts.bronze,
     }));
@@ -193,9 +155,9 @@ export default function StatsPage() {
     rows.sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze);
 
     return rows;
-  }, [closedSeasons, userNames]);
+  }, [closedSeasons, userMap]);
 
-  if (loading) {
+  if (appLoading) {
     return (
       <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
@@ -214,7 +176,7 @@ export default function StatsPage() {
         </div>
       </Group>
 
-      {/* Content Tabs matching the Season detail page single-line layout */}
+      {/* Content Tabs */}
       <Tabs defaultValue="seasons" variant="outline" mt="xl">
         <Tabs.List mb="lg">
           <Tabs.Tab 

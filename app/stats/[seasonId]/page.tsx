@@ -1,5 +1,6 @@
 // app/stats/[seasonId]/page.tsx
 'use client';
+
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
@@ -7,9 +8,10 @@ import {
   Badge, Loader, Center, Card, ThemeIcon, 
   Button, Tabs, Box, SimpleGrid, Progress, Divider,
 } from '@mantine/core';
-import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { Season, GameDoc, User, PlayerStats, Comment } from '@/app/types';
+import { useApp } from '@/app/providers/AppContext';
+import { Season, PlayerStats, Comment } from '@/app/types';
 import { LeagueTable } from '@/app/components/Leaguetable';
 import { SeasonComments } from '@/app/components/SeasonComments';
 import { calculateLeaderboard } from '@/lib/utils/calculatePoints';
@@ -32,7 +34,7 @@ function formatDate(timestamp: any): string {
 // SeasonInfoBox
 // ---------------------------------------------------------------------------
 interface SeasonInfoBoxProps {
-  seasonGames: (GameDoc & { id: string })[];
+  seasonGames: any[];
   leagueTable: PlayerStats[];
 }
 
@@ -169,6 +171,7 @@ function SeasonInfoBox({ seasonGames, leagueTable }: SeasonInfoBoxProps) {
     </Card>
   );
 }
+
 function StatTile({
   icon,
   label,
@@ -214,56 +217,45 @@ export default function SeasonDetailPage() {
   const router = useRouter();
   const seasonId = params.seasonId as string;
 
-  const [season, setSeason] = useState<Season | null>(null);
-  const [seasonGames, setSeasonGames] = useState<(GameDoc & { id: string })[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Consume global state from AppContext
+  const { userMap, games, activeSeason, loading: appLoading } = useApp();
+
+  const [closedSeason, setClosedSeason] = useState<Season | null>(null);
+  const [loadingClosed, setLoadingClosed] = useState(false);
 
   const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
 
+  // If the requested season matches the active season in context, use it. Otherwise, fetch the closed season.
+  const isTargetActive = activeSeason?.id === seasonId;
+  const season = isTargetActive ? activeSeason : closedSeason;
+
   useEffect(() => {
-    async function fetchSeasonData() {
-      if (!seasonId) return;
-
+    async function fetchClosedSeason() {
+      if (!seasonId || isTargetActive) return;
       try {
-        const [seasonSnap, usersSnap, gamesSnap] = await Promise.all([
-          getDoc(doc(db, environment === 'development' ? 'seasons_dev' : 'seasons', seasonId)),
-          getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users')),
-          getDocs(query(collection(db, environment === 'development' ? 'games_dev' : 'games'), where('seasonId', '==', seasonId)))
-        ]);
-
+        setLoadingClosed(true);
+        const seasonSnap = await getDoc(
+          doc(db, environment === 'development' ? 'seasons_dev' : 'seasons', seasonId)
+        );
         if (seasonSnap.exists()) {
-          setSeason({ id: seasonSnap.id, ...(seasonSnap.data() as any) });
+          setClosedSeason({ id: seasonSnap.id, ...(seasonSnap.data() as any) });
         }
-
-        const fetchedUsers: User[] = [];
-        usersSnap.forEach((docSnap) => {
-          fetchedUsers.push({ id: docSnap.id, ...(docSnap.data() as any) });
-        });
-        setUsers(fetchedUsers);
-
-        const fetchedGames: (GameDoc & { id: string })[] = [];
-        gamesSnap.forEach((docSnap) => {
-          fetchedGames.push({ id: docSnap.id, ...(docSnap.data() as any) });
-        });
-        setSeasonGames(fetchedGames);
-
       } catch (err) {
-        console.error('Failed to load season details', err);
+        console.error('Failed to load closed season', err);
       } finally {
-        setLoading(false);
+        setLoadingClosed(false);
       }
     }
 
-    fetchSeasonData();
-  }, [seasonId]);
+    if (!appLoading) {
+      fetchClosedSeason();
+    }
+  }, [seasonId, isTargetActive, appLoading, environment]);
 
-  const userMap = new Map(users.map((u) => [u.id, u.displayName || 'Unknown']));
-  const entityLabels: Record<string, string> = {};
-  users.forEach((u) => {
-    entityLabels[u.id] = u.displayName || 'Unknown';
-  });
+  // Filter games for this season directly from the global games stream
+  const seasonGames = games.filter((g) => g.seasonId === seasonId);
 
+  const entityLabels = Object.fromEntries(userMap);
   const isClosed = season?.status === 'closed';
 
   let leagueTable: PlayerStats[] = [];
@@ -312,13 +304,16 @@ export default function SeasonDetailPage() {
 
   const handleCommentAdded = (newComment: Comment) => {
     if (!season) return;
-    setSeason({
+    const updatedSeason = {
       ...season,
       comments: [...(season.comments || []), newComment],
-    });
+    };
+    if (!isTargetActive) {
+      setClosedSeason(updatedSeason);
+    }
   };
 
-  if (loading) {
+  if (appLoading || (loadingClosed && !season)) {
     return (
       <Center h="100vh" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />

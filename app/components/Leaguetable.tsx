@@ -46,6 +46,9 @@ export function LeagueTable({ leagueTable }: LeagueTableProps) {
         <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
           L
         </Text>
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" ta="center" w={30}>
+          GP
+        </Text>
         <Text
           size="xs"
           fw={700}
@@ -113,8 +116,11 @@ export function LeagueTable({ leagueTable }: LeagueTableProps) {
             </Text>
 
             {/* Losses */}
-            <Text size="sm" c="dimmed" ta="center" w={30}>
+            <Text size="sm" c="red.5" ta="center" w={30}>
               {row.losses}
+            </Text>
+            <Text size="sm" c="dimmed" ta="center" w={30}>
+              {row.played}
             </Text>
 
             {/* Points */}

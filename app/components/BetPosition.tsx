@@ -8,7 +8,7 @@ import {
 import { IconTrophy, IconCheck, IconAlertCircle, IconLock } from '@tabler/icons-react';
 import { addDoc, collection, doc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
-import { useAuth } from '@/lib/firebase/AuthProvider';
+import { useApp } from '@/app/providers/AppContext';
 import { BetPositionCardProps, PlacedBet } from "@/app/types";
 import { calculateOdds } from "@/lib/utils/calculateOdds";
 
@@ -22,19 +22,33 @@ export function BetPositionCard({
   positionId, 
   title, 
   season,
-  betPlaced,
+  betPlaced: betPlacedProp,
   category, 
   endDate,
   games,
   disabled = false, 
-  userBalanceCents, 
   entityLabels = {},
   onPlaceBet 
 }: BetPositionCardProps) {
-  const { user } = useAuth();
+  // 1. Consume userDoc and bets from global AppContext
+  const { userDoc, bets } = useApp();
+  
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [stake, setStake] = useState<number>(10);
   const [loading, setLoading] = useState(false);
+
+  // 2. Real-time balance and user ID straight from context
+  const userBalanceCents = userDoc?.balanceCents ?? 0;
+  const userId = userDoc?.id;
+
+  // 3. Check if an active bet exists for this position via AppContext
+  const hasActiveBet = bets.some(
+    (b: any) => 
+      b.userId === userId && 
+      (b.positionId === positionId || b.season === season) && 
+      (b.status || 'active') === 'active'
+  );
+  const betPlaced = betPlacedProp ?? hasActiveBet;
 
   const options = calculateOdds(games, endDate, { entityLabels });
   const selectedOption = options.find((o) => o.id === selectedOptionId);
@@ -43,7 +57,7 @@ export function BetPositionCard({
   const payout = selectedOption ? (stake * selectedOption.odds).toFixed(2) : '0.00';
 
   const handleSubmit = async () => {
-    if (disabled || !selectedOption || !user?.id || !canAfford) return;
+    if (disabled || !selectedOption || !userId || !canAfford) return;
     setLoading(true);
 
     try {
@@ -53,7 +67,7 @@ export function BetPositionCard({
         selectionId: string;
         createdAt: any;
       } = {
-        userId: user.id,
+        userId,
         positionId,
         title,
         season,
@@ -69,14 +83,14 @@ export function BetPositionCard({
       // 1. Store bet document in Firestore
       await addDoc(collection(db, BETS_COLLECTION), newBet);
 
-      // 2. Lock balance in Firestore user document
-      const userDocRef = doc(db, USERS_COLLECTION, user.id);
+      // 2. Lock balance in Firestore user document (real-time onSnapshot in AppProvider updates UI instantly)
+      const userDocRef = doc(db, USERS_COLLECTION, userId);
       await updateDoc(userDocRef, {
         balanceCents: increment(-stakeCents),
         lockedCents: increment(stakeCents),
       });
 
-      // 3. Trigger parent callback
+      // 3. Trigger parent callback if provided
       if (onPlaceBet) {
         await onPlaceBet(positionId, selectedOption.id, stakeCents, {
           id: '',

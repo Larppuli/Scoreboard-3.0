@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { useMemo, useState } from 'react';
 import { 
   Container, Paper, Text, Button, Group, 
   Autocomplete, MultiSelect, Stack, Loader, Center, Alert, Select, ThemeIcon, Box, Title, Modal 
@@ -9,15 +8,16 @@ import {
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
-import { collection, getDocs, doc, setDoc, serverTimestamp, Timestamp, query, where, getDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
+import { useApp } from '@/app/providers/AppContext';
 import { 
   IconBallFootball, IconMapPin, IconInfoCircle, 
   IconTrophy, IconPlus, IconWorld, IconLock 
 } from '@tabler/icons-react';
-import { FriendshipDoc, User, Season, GameDoc, GameLocation } from '@/app/types';
+import { GameDoc, GameLocation } from '@/app/types';
 import { evaluateCustomBets } from '@/lib/utils/checkCustomBets';
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
@@ -27,17 +27,58 @@ import MapPicker from '@/app/components/MapPicker';
 export default function NewGamePage() {
   const router = useRouter();
   const { user: currentUser, loading: authLoading } = useAuth();
+  
+  // 1. Consume ALL necessary entities directly from global AppContext
+  const { 
+    userMap, 
+    userDoc, 
+    activeSeason, 
+    sports, 
+    friendshipRequests, 
+    loading: appLoading 
+  } = useApp();
 
-  const [friends, setFriends] = useState<User[]>([]);
-  const [activeSeason, setActiveSeason] = useState<Season | null>(null);
-  const [sportOptions, setSportOptions] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [mapModalOpened, setMapModalOpened] = useState(false);
-  const [userPermissions, setUserPermissions] = useState({ canEdit: false, isAdmin: false });
 
   const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+
+  // 2. Derive user permissions directly from userDoc
+  const canEdit = userDoc?.permissions?.canEdit ?? false;
+  const isAdmin = userDoc?.isAdmin ?? false;
+  const cannotEdit = !canEdit && !isAdmin;
+
+  // 3. Derive friend IDs synchronously from global friendshipRequests stream
+  const friendIds = useMemo(() => {
+    if (!currentUser?.id) return [];
+    const ids: string[] = [];
+    friendshipRequests.forEach((req) => {
+      if (req.status === 'accepted') {
+        if (req.senderId === currentUser.id) {
+          ids.push(req.receiverId);
+        } else if (req.receiverId === currentUser.id) {
+          ids.push(req.senderId);
+        }
+      }
+    });
+    return ids;
+  }, [friendshipRequests, currentUser?.id]);
+
+  // 4. Derive friend select options synchronously using global userMap
+  const availableUserIds = useMemo(() => {
+    if (!currentUser?.id) return [];
+    return Array.from(userMap.keys()).filter(
+      (id) => id === currentUser.id || friendIds.includes(id)
+    );
+  }, [userMap, friendIds, currentUser?.id]);
+
+  const friendOptions = useMemo(() => {
+    return availableUserIds.map((id) => ({
+      value: id,
+      label: (userMap.get(id) || 'Unknown') + (id === currentUser?.id ? ' (You)' : ''),
+    }));
+  }, [availableUserIds, userMap, currentUser?.id]);
 
   const form = useForm({
     initialValues: {
@@ -56,82 +97,14 @@ export default function NewGamePage() {
     },
   });
 
-  useEffect(() => {
-    async function fetchInitialData() {
-      if (!currentUser) return;
-      try {
-        // Fetch current user document to verify permissions
-        const userDocRef = doc(db, environment === 'development' ? 'users_dev' : 'users', currentUser.id);
-        const userSnap = await getDoc(userDocRef);
-        if (userSnap.exists()) {
-          const uData = userSnap.data();
-          setUserPermissions({
-            canEdit: uData.permissions?.canEdit ?? false,
-            isAdmin: uData.isAdmin ?? false,
-          });
-        }
-
-        const friendshipsSnapshot = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
-        const friendIds: string[] = [];
-        
-        friendshipsSnapshot.forEach((docSnap) => {
-          const data = docSnap.data() as FriendshipDoc;
-          if (data.status === 'accepted') {
-            if (data.senderId === currentUser.id) {
-              friendIds.push(data.receiverId);
-            } else if (data.receiverId === currentUser.id) {
-              friendIds.push(data.senderId);
-            }
-          }
-        });
-
-        const usersSnapshot = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
-        const friendList: User[] = [];
-        usersSnapshot.forEach((docSnap) => {
-          const userData = docSnap.data() as any;
-          if (docSnap.id === currentUser.id || friendIds.includes(docSnap.id)) {
-            friendList.push({ id: docSnap.id, ...userData });
-          }
-        });
-        setFriends(friendList);
-
-        const seasonsRef = collection(db, environment === 'development' ? 'seasons_dev' : 'seasons');
-        const q = query(seasonsRef, where('status', '==', 'active'));
-        const seasonSnapshot = await getDocs(q);
-
-        let foundSeason: Season | null = null;
-        seasonSnapshot.forEach((docSnap) => {
-          if (!foundSeason) {
-            foundSeason = { id: docSnap.id, ...(docSnap.data() as any) };
-          }
-        });
-        setActiveSeason(foundSeason);
-
-        const sportsSnapshot = await getDocs(collection(db, environment === 'development' ? 'sports_dev' : 'sports'));
-        const sportsList: string[] = [];
-        sportsSnapshot.forEach((docSnap) => {
-          const data = docSnap.data();
-          if (data.name) {
-            sportsList.push(data.name);
-          }
-        });
-        
-        setSportOptions(sportsList);
-      } catch (err) {
-        console.error('Failed to load initial data', err);
-        notifications.show({ color: 'red', mt: 70, title: 'Error', message: 'Failed to load initial form data.' });
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (!authLoading && currentUser) {
-      fetchInitialData();
-    }
-  }, [currentUser, authLoading, environment]);
-
-  // Determine if editing is blocked
-  const cannotEdit = !userPermissions.canEdit && !userPermissions.isAdmin;
+  const participantWinnerOptions = useMemo(() => {
+    return availableUserIds
+      .filter((id) => form.values.participantIds.includes(id))
+      .map((id) => ({
+        value: id,
+        label: (userMap.get(id) || 'Unknown') + (id === currentUser?.id ? ' (You)' : ''),
+      }));
+  }, [availableUserIds, form.values.participantIds, userMap, currentUser?.id]);
 
   const handleGetLocation = () => {
     if (cannotEdit) return;
@@ -180,11 +153,15 @@ export default function NewGamePage() {
       const rawSport = values.sport.trim();
       const formattedSport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
 
+      // Check if sport document exists in global sports array
       const sportDocId = formattedSport.toLowerCase().replace(/\s+/g, '-');
       const sportDocRef = doc(db, environment === 'development' ? 'sports_dev' : 'sports', sportDocId);
-      const sportSnap = await getDoc(sportDocRef);
+      
+      const sportExists = sports.some(
+        (s) => s.toLowerCase() === formattedSport.toLowerCase()
+      );
 
-      if (!sportSnap.exists()) {
+      if (!sportExists) {
         await setDoc(sportDocRef, {
           name: formattedSport,
           createdAt: serverTimestamp(),
@@ -217,25 +194,13 @@ export default function NewGamePage() {
     }
   });
 
-  if (authLoading || loading) {
+  if (authLoading || appLoading) {
     return (
       <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
       </Center>
     );
   }
-
-  const friendOptions = friends.map((f) => ({
-    value: f.id,
-    label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
-  }));
-
-  const participantWinnerOptions = friends
-    .filter((f) => form.values.participantIds.includes(f.id))
-    .map((f) => ({
-      value: f.id,
-      label: (f.displayName || 'Unknown') + (f.id === currentUser?.id ? ' (You)' : ''),
-    }));
 
   return (
     <Container size={520} my={30} pb={80} pt={70}>
@@ -285,7 +250,7 @@ export default function NewGamePage() {
               placeholder="Select or type a sport"
               required
               size="md"
-              data={sportOptions}
+              data={sports}
               disabled={cannotEdit}
               leftSection={<IconBallFootball size={18} color="var(--mantine-color-blue-4)" />}
               {...form.getInputProps('sport')}
