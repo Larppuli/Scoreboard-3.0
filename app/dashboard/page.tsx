@@ -1,103 +1,31 @@
 'use client';
-import { useEffect, useState } from 'react';
 import { 
   Container, Title, Text, Button, Group, Stack, 
-  Paper, Card, Avatar, Badge, Loader, Center, ThemeIcon 
+  Paper, Card, Avatar, Badge, Loader, Center 
 } from '@mantine/core';
 import { 
   IconPlus, IconMap, IconTrophy, IconClock, 
   IconBallFootball, IconUserCheck, IconSend 
 } from '@tabler/icons-react';
-import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/lib/firebase/AuthProvider';
+import { useApp } from '@/app/providers/AppContext';
 import { useRouter } from 'next/navigation';
-import { GameDoc, Season, User, Friendship, FriendshipDoc } from '@/app/types';
+import { User, Friendship } from '@/app/types';
 
 export default function DashboardLandingPage() {
   const router = useRouter();
   const { user: currentUser, loading: authLoading } = useAuth();
+  
+  // 1. Consume all central app state directly from AppContext
+  const { 
+    userMap, 
+    activeSeason, 
+    games, 
+    friendshipRequests, 
+    loading: appLoading 
+  } = useApp();
 
-  const [loading, setLoading] = useState(true);
-  const [activeSeason, setActiveSeason] = useState<(Season & { id: string }) | null>(null);
-  const [recentGames, setRecentGames] = useState<(GameDoc & { id: string })[]>([]);
-  const [userMap, setUserMap] = useState<Map<string, string>>(new Map());
-  const [pendingReceived, setPendingReceived] = useState<(Friendship & { senderUser?: User })[]>([]);
-  const [pendingSent, setPendingSent] = useState<(Friendship & { receiverUser?: User })[]>([]);
-
-  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
-
-  useEffect(() => {
-    async function fetchDashboardData() {
-      if (!currentUser) return;
-      try {
-        // 1. Fetch users for name mapping
-        const usersSnap = await getDocs(collection(db, environment === 'development' ? 'users_dev' : 'users'));
-        const uMap = new Map<string, string>();
-        const userObjMap = new Map<string, User>();
-        usersSnap.forEach((docSnap) => {
-          const data = docSnap.data() as User;
-          const name = data.displayName || data.displayName || 'Unknown User';
-          uMap.set(docSnap.id, name);
-          userObjMap.set(docSnap.id, { ...(data as any), id: docSnap.id });
-        });
-        setUserMap(uMap);
-
-        // 2. Fetch active season
-        const seasonsSnap = await getDocs(collection(db, environment === 'development' ? 'seasons_dev' : 'seasons'));
-        let foundActive: (Season & { id: string }) | null = null;
-        seasonsSnap.forEach((docSnap) => {
-          const data = docSnap.data() as Season;
-          if (data.status === 'active') {
-            foundActive = { ...(data as any), id: docSnap.id };
-          }
-        });
-        setActiveSeason(foundActive);
-
-        // 3. Fetch recent games
-        const gamesRef = collection(db, environment === 'development' ? 'games_dev' : 'games');
-        const gamesQuery = query(gamesRef, orderBy('date', 'desc'), limit(5));
-        const gamesSnap = await getDocs(gamesQuery);
-        const fetchedGames: (GameDoc & { id: string })[] = [];
-        gamesSnap.forEach((docSnap) => {
-          fetchedGames.push({ ...(docSnap.data() as any), id: docSnap.id });
-        });
-        setRecentGames(fetchedGames);
-
-        // 4. Fetch friend requests (received & sent)
-        const friendshipsSnap = await getDocs(collection(db, environment === 'development' ? 'friendships_dev' : 'friendships'));
-        const received: (Friendship & { senderUser?: User })[] = [];
-        const sent: (Friendship & { receiverUser?: User })[] = [];
-
-        friendshipsSnap.forEach((docSnap) => {
-          const data = docSnap.data() as FriendshipDoc;
-          if (data.status === 'pending') {
-            if (data.receiverId === currentUser.id) {
-              const sender = userObjMap.get(data.senderId);
-              received.push({ id: docSnap.id, ...data, senderUser: sender });
-            } else if (data.senderId === currentUser.id) {
-              const receiver = userObjMap.get(data.receiverId);
-              sent.push({ id: docSnap.id, ...data, receiverUser: receiver });
-            }
-          }
-        });
-
-        setPendingReceived(received);
-        setPendingSent(sent);
-
-      } catch (err) {
-        console.error('Failed to load dashboard landing data', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (!authLoading && currentUser) {
-      fetchDashboardData();
-    }
-  }, [currentUser, authLoading]);
-
-  if (authLoading || loading) {
+  if (authLoading || appLoading) {
     return (
       <Center h="calc(100vh - 70px)" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
@@ -106,7 +34,34 @@ export default function DashboardLandingPage() {
   }
 
   const currentUserName = userMap.get(currentUser?.id || '') || 'Player';
+
+  const pendingReceived: (Friendship & { id: string; senderUser?: User })[] = [];
+  const pendingSent: (Friendship & { id: string; receiverUser?: User })[] = [];
+
+  if (currentUser) {
+    friendshipRequests.forEach((req) => {
+      if (req.status === 'pending') {
+        if (req.receiverId === currentUser.id) {
+          pendingReceived.push({
+            ...req,
+            id: req.receiverId,
+            senderUser: { displayName: userMap.get(req.senderId) || 'Unknown User' } as User,
+          });
+        } else if (req.senderId === currentUser.id) {
+          pendingSent.push({
+            ...req,
+            id: req.senderId,
+            receiverUser: { displayName: userMap.get(req.receiverId) || 'Unknown User' } as User,
+          });
+        }
+      }
+    });
+  }
+
   const totalRequestsCount = pendingReceived.length + pendingSent.length;
+
+  // 3. Take the 5 most recent games from global state
+  const recentGames = games.slice(0, 5);
 
   return (
     <Container size="md" pt={70} my={30} pb={80}>
@@ -141,7 +96,7 @@ export default function DashboardLandingPage() {
         </Group>
       </Group>
 
-      {/* Unified Stack: All sections share the exact same width */}
+      {/* Unified Stack */}
       <Stack gap="lg">
         
         {/* Active Season Highlight Banner */}

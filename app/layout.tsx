@@ -1,11 +1,12 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
-import '@mantine/dates/styles.css'
+import '@mantine/dates/styles.css';
 
 import { ColorSchemeScript, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 
 import { AuthProvider } from '@/lib/firebase/AuthProvider';
+import { AppProvider } from '@/app/providers/AppContext';
 import { BottomNav } from '@/app/components/BottomNavigation';
 
 export const metadata = {
@@ -47,12 +48,14 @@ export default function RootLayout({
           <Notifications position="top-right" />
 
           <AuthProvider>
-            <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', paddingBottom: '70px' }}>
-              <div style={{ flex: 1 }}>
-                {children}
+            <AppProvider> {/* 2. Wrap children inside AppProvider */}
+              <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', paddingBottom: '70px' }}>
+                <div style={{ flex: 1 }}>
+                  {children}
+                </div>
+                <BottomNav />
               </div>
-              <BottomNav />
-            </div>
+            </AppProvider>
           </AuthProvider>
         </MantineProvider>
       </body>
