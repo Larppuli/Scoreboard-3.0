@@ -9,6 +9,7 @@ interface AppContextType {
   userMap: Map<string, string>;
   userDoc: UserDoc | null;
   activeSeason: Season | null;
+  seasons: Season[];
   games: Game[];
   customBets: CustomBetDoc[];
   bets: PlacedBet[];
@@ -21,6 +22,7 @@ const AppContext = createContext<AppContextType>({
   userMap: new Map(),
   userDoc: null,
   activeSeason: null,
+  seasons: [],
   games: [],
   customBets: [],
   bets: [],
@@ -39,6 +41,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [bets, setBets] = useState<PlacedBet[]>([]);
   const [friendshipRequests, setFriendshipRequests] = useState<FriendshipDoc[]>([]);
   const [sports, setSports] = useState<string[]>([]);
+  const [seasons, setSeasons] = useState<Season[]>([]);
   const [loading, setLoading] = useState(true);
 
   const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
@@ -87,16 +90,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       checkLoading();
     });
 
-    // Seasons Listener
+// Seasons Listener
     const seasonsRef = collection(db, environment === 'development' ? 'seasons_dev' : 'seasons');
     const unsubSeasons = onSnapshot(seasonsRef, (snapshot) => {
+      const allSeasons: Season[] = [];
       let foundActive: Season | null = null;
+
       snapshot.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data.status === 'active') {
-          foundActive = { ...(data as any), id: docSnap.id };
+        const seasonData = { id: docSnap.id, ...(docSnap.data() as any) };
+        allSeasons.push(seasonData);
+
+        if (seasonData.status === 'active') {
+          foundActive = seasonData;
         }
       });
+
+      setSeasons(allSeasons);
       setActiveSeason(foundActive);
       seasonsLoaded = true;
       checkLoading();
@@ -187,6 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         userMap,
         userDoc,
         activeSeason,
+        seasons,
         games,
         customBets,
         bets,

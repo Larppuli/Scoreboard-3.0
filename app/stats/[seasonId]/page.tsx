@@ -1,15 +1,12 @@
 // app/stats/[seasonId]/page.tsx
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   Container, Title, Text, Stack, Group, 
   Badge, Loader, Center, Card, ThemeIcon, 
   Button, Tabs, Box, SimpleGrid, Progress, Divider,
 } from '@mantine/core';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/client';
 import { useApp } from '@/app/providers/AppContext';
 import { Season, PlayerStats, Comment } from '@/app/types';
 import { LeagueTable } from '@/app/components/Leaguetable';
@@ -217,40 +214,11 @@ export default function SeasonDetailPage() {
   const router = useRouter();
   const seasonId = params.seasonId as string;
 
-  // Consume global state from AppContext
-  const { userMap, games, activeSeason, loading: appLoading } = useApp();
+  // Consume seasons array, games, and userMap directly from AppContext
+  const { userMap, games, seasons, loading: appLoading } = useApp();
 
-  const [closedSeason, setClosedSeason] = useState<Season | null>(null);
-  const [loadingClosed, setLoadingClosed] = useState(false);
-
-  const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
-
-  // If the requested season matches the active season in context, use it. Otherwise, fetch the closed season.
-  const isTargetActive = activeSeason?.id === seasonId;
-  const season = isTargetActive ? activeSeason : closedSeason;
-
-  useEffect(() => {
-    async function fetchClosedSeason() {
-      if (!seasonId || isTargetActive) return;
-      try {
-        setLoadingClosed(true);
-        const seasonSnap = await getDoc(
-          doc(db, environment === 'development' ? 'seasons_dev' : 'seasons', seasonId)
-        );
-        if (seasonSnap.exists()) {
-          setClosedSeason({ id: seasonSnap.id, ...(seasonSnap.data() as any) });
-        }
-      } catch (err) {
-        console.error('Failed to load closed season', err);
-      } finally {
-        setLoadingClosed(false);
-      }
-    }
-
-    if (!appLoading) {
-      fetchClosedSeason();
-    }
-  }, [seasonId, isTargetActive, appLoading, environment]);
+  // Find the requested season from the global seasons list
+  const season = seasons.find((s) => s.id === seasonId) || null;
 
   // Filter games for this season directly from the global games stream
   const seasonGames = games.filter((g) => g.seasonId === seasonId);
@@ -304,16 +272,10 @@ export default function SeasonDetailPage() {
 
   const handleCommentAdded = (newComment: Comment) => {
     if (!season) return;
-    const updatedSeason = {
-      ...season,
-      comments: [...(season.comments || []), newComment],
-    };
-    if (!isTargetActive) {
-      setClosedSeason(updatedSeason);
-    }
+    // Comments update can be handled locally or through global context sync
   };
 
-  if (appLoading || (loadingClosed && !season)) {
+  if (appLoading) {
     return (
       <Center h="100vh" bg="var(--mantine-color-dark-9)">
         <Loader size="lg" />
