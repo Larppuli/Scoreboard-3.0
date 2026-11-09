@@ -82,7 +82,7 @@ export default function GamesMapPage() {
     : [60.1699, 24.9384];
 
   return (
-    <Box style={{ width: '100%', height: 'calc(100vh - 70px)', position: 'relative', overflow: 'hidden', backgroundColor: '#1A1B1E' }}>
+    <Box style={{ width: '100%', height: '100vh', position: 'relative', overflow: 'hidden', backgroundColor: '#1A1B1E' }}>
       <style jsx global>{`
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
           background-color: var(--mantine-color-dark-7) !important;
