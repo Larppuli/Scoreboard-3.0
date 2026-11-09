@@ -19,7 +19,6 @@ const items = [
   { label: 'Profile', icon: IconUser, path: '/profile' },
 ];
  
-const CENTER_INDEX = 2;
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
  
 export function BottomNav() {
@@ -76,57 +75,6 @@ export function BottomNav() {
           const Icon = item.icon;
           const isActive = index === activeIndex;
  
-          // Centre action button: raised, always above the bar
-          if (index === CENTER_INDEX) {
-            return (
-              <UnstyledButton
-                key={item.path}
-                component={Link}
-                href={item.path}
-                prefetch
-                aria-label={item.label}
-                aria-current={isActive ? 'page' : undefined}
-                style={{
-                  position: 'relative',
-                  zIndex: 2,
-                  flex: '0 0 auto',
-                  width: 76,
-                  height: 74,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  WebkitTapHighlightColor: 'transparent',
-                }}
-              >
-                <Box
-                  style={{
-                    position: 'relative',
-                    zIndex: 3,
-                    width: 64,
-                    height: 64,
-                    marginTop: -34,
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    background: 'linear-gradient(140deg, #748ffc 0%, #4c6ef5 50%, #7048e8 100%)',
-                    // ring in the page colour gives a "cut-out" look against the bar
-                    border: '6px solid var(--mantine-color-body)',
-                    boxShadow: isActive
-                      ? '0 12px 26px rgba(76, 110, 245, 0.6)'
-                      : '0 10px 22px rgba(76, 110, 245, 0.4)',
-                    transform: isActive ? 'rotate(135deg) scale(1.04)' : 'rotate(0deg) scale(1)',
-                    transition: `transform 380ms ${EASE}, box-shadow 240ms ease`,
-                  }}
-                >
-                  <Icon size={28} stroke={2.6} />
-                </Box>
-              </UnstyledButton>
-            );
-          }
- 
-          // Regular tabs: the active one expands into a light pill with its label
           return (
             <UnstyledButton
               key={item.path}
@@ -175,4 +123,3 @@ export function BottomNav() {
     </Box>
   );
 }
- 
