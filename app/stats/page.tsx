@@ -117,13 +117,7 @@ export default function StatsPage() {
   const router = useRouter();
   
   // 1. Consume global state from AppContext
-  const { userMap, activeSeason, loading: appLoading } = useApp();
-
-  // Reconstruct full list of active and closed seasons from activeSeason context state 
-  // (or closed seasons if available via context)
-  const seasons = useMemo(() => {
-    return activeSeason ? [activeSeason] : [];
-  }, [activeSeason]);
+  const { userMap, activeSeason, seasons, loading: appLoading } = useApp();
 
   const activeSeasons = seasons.filter((s) => s.status === 'active');
   const closedSeasons = seasons.filter((s) => s.status !== 'active');
