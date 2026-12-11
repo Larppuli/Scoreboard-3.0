@@ -8,6 +8,24 @@ import { buildSeasonRecapEmailHtml } from '@/lib/utils/email-template';
 
 const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
 
+async function getRecipientEmails(db: Firestore): Promise<string[]> {
+  if (environment !== 'production') {
+    return ['lauri.talvitie@hotmail.com'];
+  }
+
+  const usersSnap = await db.collection('users').get();
+  const emails = new Set<string>();
+
+  for (const doc of usersSnap.docs) {
+    const email = (doc.data() as { email?: string } | undefined)?.email?.trim();
+    if (email) {
+      emails.add(email);
+    }
+  }
+
+  return Array.from(emails);
+}
+
 async function buildPlayerNameMap(
   db: Firestore,
   season: Season,
@@ -84,7 +102,15 @@ export async function GET(request: NextRequest) {
 
   try {
     const db = getAdminDb();
-    const recipientEmails = ['lauri.talvitie@hotmail.com'];
+    const recipientEmails = await getRecipientEmails(db);
+
+    if (recipientEmails.length === 0) {
+      return NextResponse.json(
+        { message: 'No recipient emails found' },
+        { status: 200 }
+      );
+    }
+
     const nowTimestamp = Timestamp.now();
 
     const endedSeasonsSnap = await db
@@ -160,7 +186,7 @@ export async function GET(request: NextRequest) {
         summaryText
       );
 
-await sendSeasonRecapEmail(recipientEmails, season.name, emailHtml);
+      await sendSeasonRecapEmail(recipientEmails, season.name, emailHtml);
 
       sentSeasons.push(season.id);
     }
