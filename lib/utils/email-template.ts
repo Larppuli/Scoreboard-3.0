@@ -1,5 +1,5 @@
 import { PNG } from 'pngjs';
-import type { Season, GameDoc, GamePlace, CountryOutline } from '@/app/types';
+import type { Season, GameDoc, GamePlace, CountryOutline, AwardItem } from '@/app/types';
 import type { LngLatRing } from '@/lib/utils/countryOutlines';
 import { renderGameMapPng } from '@/lib/utils/seasonMap';
 
@@ -576,32 +576,41 @@ function standingsSection(
 
 function awardRow(
   icon: string,
-  color: string,
+  badgeBg: string,
+  cardBg: string,
+  borderColor: string,
   label: string,
   name: string,
-  meta: string
+  meta: string,
+  isLast = false
 ): string {
   return `
     <tr>
-      <td width="48" valign="middle" style="width: 48px; padding: 0 0 18px 0;">
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+      <td style="padding: 0 0 ${isLast ? 0 : 12}px 0;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${cardBg}" style="background-color: ${cardBg}; border: 1px solid ${borderColor}; border-radius: 14px;">
           <tr>
-            <td width="48" height="48" align="center" valign="middle" bgcolor="${color}" style="width: 48px; height: 48px; background-color: ${color}; border-radius: 12px; font-size: 22px; line-height: 48px;">
-              ${icon}
+            <td width="52" valign="middle" style="width: 52px; padding: 14px 0 14px 14px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td width="52" height="52" align="center" valign="middle" bgcolor="${badgeBg}" style="width: 52px; height: 52px; background-color: ${badgeBg}; border: 1px solid ${borderColor}; border-radius: 13px; font-size: 24px; line-height: 52px;">
+                    ${icon}
+                  </td>
+                </tr>
+              </table>
+            </td>
+            <td valign="middle" style="padding: 14px 16px;">
+              <div style="font-family: ${FONT}; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; line-height: 1.3; color: ${TEXT_SOFT};">
+                ${escapeHtml(label)}
+              </div>
+              <div style="margin-top: 2px; font-family: ${DISPLAY}; font-size: 25px; line-height: 1.15; font-weight: 700; color: ${INK}; word-break: break-word;">
+                ${name}
+              </div>
+              <div style="margin-top: 3px; font-family: ${FONT}; font-size: 14px; line-height: 1.35; color: ${TEXT_BODY};">
+                ${meta}
+              </div>
             </td>
           </tr>
         </table>
-      </td>
-      <td valign="middle" style="padding: 0 0 18px 16px;">
-        <div style="font-family: ${FONT}; font-size: 13px; line-height: 1.35; color: ${TEXT_SOFT};">
-          ${escapeHtml(label)}
-        </div>
-        <div style="font-family: ${DISPLAY}; font-size: 23px; line-height: 1.2; font-weight: 700; color: ${INK}; word-break: break-word;">
-          ${name}
-        </div>
-        <div style="font-family: ${FONT}; font-size: 14px; line-height: 1.4; color: ${TEXT_BODY};">
-          ${meta}
-        </div>
       </td>
     </tr>`;
 }
@@ -677,40 +686,143 @@ export function buildSeasonRecapEmailHtml(
   });
 
   /* ---- Palkinnot ---- */
-  const awards: string[] = [];
+  const awardItems: AwardItem[] = [];
+
   if (bestWinRateRow && bestWinPct !== null) {
-    awards.push(
-      awardRow(
-        '&#9889;',
-        MIST,
-        'Paras voittoprosentti',
-        escapeHtml(bestWinRateRow.userId),
-        `${bestWinPct} % otteluista voitettu`
-      )
-    );
+    awardItems.push({
+      num: '01',
+      tag: 'VOITTO-%',
+      metric: `${bestWinPct}%`,
+      metricSub: `${bestWinRateRow.wins}/${bestWinRateRow.played}`,
+      cardBg: INK,
+      borderColor: '#2a336e',
+      topBarBg: '#171e54',
+      topBarBorder: '#28316b',
+      numBg: SUN,
+      numColor: INK,
+      tagColor: SUN,
+      titleColor: '#d7dcf8',
+      nameColor: '#ffffff',
+      metaColor: NIGHT_SOFT,
+      boxBg: '#19215c',
+      boxBorder: '#3a458c',
+      metricColor: SUN,
+      metricSubColor: '#e2e6ff',
+      label: 'Paras voittoprosentti',
+      name: escapeHtml(bestWinRateRow.userId),
+      meta: `${bestWinRateRow.wins} voittoa ${bestWinRateRow.played} ottelusta`,
+    });
   }
+
   if (mostWinsRow && mostWinsRow.wins > 0) {
-    awards.push(
-      awardRow(
-        '&#128293;',
-        MIST,
-        'Eniten voittoja',
-        escapeHtml(mostWinsRow.userId),
-        `${mostWinsRow.wins} voittoa`
-      )
-    );
+    awardItems.push({
+      num: '02',
+      tag: 'VOITOT',
+      metric: `${mostWinsRow.wins}`,
+      metricSub: mostWinsRow.wins === 1 ? 'VOITTO' : 'VOITTOA',
+      cardBg: '#ffffff',
+      borderColor: '#cfd6f0',
+      topBarBg: MIST,
+      topBarBorder: LINE,
+      numBg: INK,
+      numColor: SUN,
+      tagColor: BLUE_DEEP,
+      titleColor: TEXT_SOFT,
+      nameColor: INK,
+      metaColor: TEXT_BODY,
+      boxBg: MIST,
+      boxBorder: '#d7dcef',
+      metricColor: INK,
+      metricSubColor: TEXT_SOFT,
+      label: 'Eniten voittoja',
+      name: escapeHtml(mostWinsRow.userId),
+      meta: `${mostWinsRow.played} ottelua kauden aikana`,
+    });
   }
+
   if (lastRow) {
-    awards.push(
-      awardRow(
-        '&#129348;',
-        CORAL_TINT,
-        'Puulusikka',
-        escapeHtml(lastRow.userId),
-        `${formatPoints(lastRow.points)} pistettä`
-      )
-    );
+    awardItems.push({
+      num: '03',
+      tag: 'SIJOITUS',
+      metric: formatPoints(lastRow.points),
+      metricSub: `SIJA ${lastRow.position}.`,
+      cardBg: '#fffafa',
+      borderColor: '#f1c2c6',
+      topBarBg: '#ffe9eb',
+      topBarBorder: '#f5cfd2',
+      numBg: NEGATIVE,
+      numColor: '#ffffff',
+      tagColor: NEGATIVE,
+      titleColor: '#8d353c',
+      nameColor: INK,
+      metaColor: TEXT_BODY,
+      boxBg: CORAL_TINT,
+      boxBorder: '#f0b8bd',
+      metricColor: NEGATIVE,
+      metricSubColor: '#7f242b',
+      label: 'Puulusikka',
+      name: escapeHtml(lastRow.userId),
+      meta: `Sijoitus ${lastRow.position}. (${lastRow.played} ottelua)`,
+    });
   }
+
+  const awards = awardItems.map((item, index) => {
+    const isLast = index === awardItems.length - 1;
+    return `
+      <tr>
+        <td style="padding: 0 0 ${isLast ? 0 : 14}px 0;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${item.cardBg}" style="background-color: ${item.cardBg}; border: 1px solid ${item.borderColor}; border-radius: 16px; overflow: hidden;">
+            <tr>
+              <td bgcolor="${item.topBarBg}" style="background-color: ${item.topBarBg}; padding: 9px 16px; border-bottom: 1px solid ${item.topBarBorder};">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td valign="middle">
+                      <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                        <tr>
+                          <td bgcolor="${item.numBg}" style="background-color: ${item.numBg}; padding: 2px 8px; border-radius: 5px; font-family: ${DISPLAY}; font-size: 13px; font-weight: 800; letter-spacing: 0.6px; line-height: 1.2; color: ${item.numColor};">
+                            ${escapeHtml(item.num)}
+                          </td>
+                          <td style="padding-left: 8px; font-family: ${FONT}; font-size: 10px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; line-height: 1.2; color: ${item.tagColor};">
+                            ${escapeHtml(item.tag)}
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td align="right" valign="middle" style="font-family: ${FONT}; font-size: 12px; font-weight: 700; letter-spacing: 0.2px; color: ${item.titleColor};">
+                      ${escapeHtml(item.label)}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 15px 16px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td valign="middle" style="padding-right: 14px;">
+                      <div style="font-family: ${DISPLAY}; font-size: 30px; line-height: 1.08; font-weight: 800; color: ${item.nameColor}; word-break: break-word;">
+                        ${item.name}
+                      </div>
+                      <div style="margin-top: 5px; font-family: ${FONT}; font-size: 13px; line-height: 1.4; color: ${item.metaColor};">
+                        ${escapeHtml(item.meta)}
+                      </div>
+                    </td>
+                    <td width="106" align="center" valign="middle" bgcolor="${item.boxBg}" style="width: 106px; background-color: ${item.boxBg}; border: 1px solid ${item.boxBorder}; border-radius: 12px; padding: 11px 8px;">
+                      <div style="font-family: ${DISPLAY}; font-size: 35px; line-height: 1; font-weight: 800; color: ${item.metricColor}; font-variant-numeric: tabular-nums;">
+                        ${escapeHtml(item.metric)}
+                      </div>
+                      <div style="margin-top: 5px; font-family: ${FONT}; font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; line-height: 1.2; color: ${item.metricSubColor};">
+                        ${escapeHtml(item.metricSub)}
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>`;
+  });
 
   /* ---- Palkintokorokkeen sarakkeet (2. – 1. – 3.) ---- */
   const podiumCells: string[] = [];
