@@ -7,10 +7,11 @@ import { SeasonDoc, GameDoc, Season } from '@/app/types';
 import { buildSeasonRecapEmailHtml } from '@/lib/utils/email-template';
 
 const environment = process.env.NEXT_PUBLIC_ENVIRONMENT || 'production';
+const DEV_RECIPIENT_EMAIL = 'lauri.talvitie@hotmail.com';
 
 async function getRecipientEmails(db: Firestore): Promise<string[]> {
   if (environment !== 'production') {
-    return ['lauri.talvitie@hotmail.com'];
+    return [DEV_RECIPIENT_EMAIL];
   }
 
   const usersSnap = await db.collection('users').get();
@@ -24,6 +25,48 @@ async function getRecipientEmails(db: Firestore): Promise<string[]> {
   }
 
   return Array.from(emails);
+}
+
+function toMillis(value: unknown): number | null {
+  if (!value) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (value instanceof Date) return value.getTime();
+  if (
+    typeof value === 'object' &&
+    'toMillis' in value &&
+    typeof (value as { toMillis?: () => number }).toMillis === 'function'
+  ) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  if (
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof (value as { toDate?: () => Date }).toDate === 'function'
+  ) {
+    return (value as { toDate: () => Date }).toDate().getTime();
+  }
+  return null;
+}
+
+function isCurrentSeason(data: Partial<SeasonDoc>, nowMs: number): boolean {
+  const startMs = toMillis((data as { startDate?: unknown }).startDate);
+  const endMs = toMillis((data as { endDate?: unknown }).endDate);
+
+  if (startMs !== null && startMs > nowMs) return false;
+  if (endMs !== null && endMs < nowMs) return false;
+
+  return startMs !== null || endMs !== null;
+}
+
+function buildDevLastSeasonMock(sourceSeason: Season, nowMs: number): Season {
+  const baseName = sourceSeason.name || sourceSeason.id;
+  return {
+    ...sourceSeason,
+    id: 'dev-last-season-mock',
+    name: `${baseName} (Dev Last Season Mock)`,
+    status: 'closed',
+    endDate: Timestamp.fromMillis(nowMs - 60_000) as unknown as Season['endDate'],
+  };
 }
 
 async function buildPlayerNameMap(
@@ -60,7 +103,7 @@ async function buildPlayerNameMap(
   }
 
   const userRefs = Array.from(uidSet).map((uid) =>
-    db.collection(environment === 'production' ? 'users' : 'users_dev').doc(uid)
+    db.collection('users').doc(uid)
   );
   const userSnaps = await db.getAll(...userRefs);
 
@@ -111,43 +154,57 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const nowTimestamp = Timestamp.now();
+    const nowMs = Timestamp.now().toMillis();
+    const isDevMock = environment !== 'production';
 
-    const endedSeasonsSnap = await db
-      .collection(environment === 'production' ? 'seasons' : 'seasons_dev')
-      .where('endDate', '<=', nowTimestamp)
-      .get();
+    const seasonsSnap = await db.collection('seasons').get();
+    const candidateSeasonDocs = isDevMock
+      ? seasonsSnap.docs.filter((doc) => {
+          const data = doc.data() as Partial<SeasonDoc> | undefined;
+          return data ? isCurrentSeason(data, nowMs) : false;
+        })
+      : seasonsSnap.docs.filter((doc) => {
+          const data = doc.data() as Partial<SeasonDoc> | undefined;
+          if (!data) return false;
+          const endMs = toMillis((data as { endDate?: unknown }).endDate);
+          return endMs !== null && endMs <= nowMs;
+        });
 
-    if (endedSeasonsSnap.empty) {
+    if (candidateSeasonDocs.length === 0) {
       return NextResponse.json(
-        { message: 'No ended seasons found to summarize' },
+        {
+          message: isDevMock
+            ? 'No current prod season found to mock as dev last season'
+            : 'No ended seasons found to summarize',
+        },
         { status: 200 }
       );
     }
 
     const sentSeasons: string[] = [];
 
-    for (const seasonDoc of endedSeasonsSnap.docs) {
+    for (const seasonDoc of candidateSeasonDocs) {
       const rawDoc = seasonDoc.data() as Partial<SeasonDoc> | undefined;
       if (!rawDoc) {
         continue;
       }
 
-      const seasonName = rawDoc.name ?? seasonDoc.id;
+      const prodSeasonId = seasonDoc.id;
+      const seasonName = rawDoc.name ?? prodSeasonId;
 
-      const season: Season = {
+      const baseSeason: Season = {
         ...(rawDoc as SeasonDoc),
-        id: seasonDoc.id,
+        id: prodSeasonId,
         name: seasonName,
       };
 
-      if (season.status && season.status !== 'closed') {
+      if (!isDevMock && baseSeason.status && baseSeason.status !== 'closed') {
         continue;
       }
 
       const gamesSnap = await db
-        .collection(environment === 'production' ? 'games' : 'games_dev')
-        .where('seasonId', '==', season.id)
+        .collection('games')
+        .where('seasonId', '==', prodSeasonId)
         .get();
 
       const seasonGames: GameDoc[] = gamesSnap.docs.map((doc) => ({
@@ -159,20 +216,31 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      const nameMap = await buildPlayerNameMap(db, season, seasonGames);
+      const targetSeason = isDevMock
+        ? buildDevLastSeasonMock(baseSeason, nowMs)
+        : baseSeason;
+
+      const mockGames: GameDoc[] = isDevMock
+        ? seasonGames.map((game) => ({
+            ...game,
+            seasonId: targetSeason.id,
+          }))
+        : seasonGames;
+
+      const nameMap = await buildPlayerNameMap(db, targetSeason, mockGames);
       const getName = (uid?: string | null): string | null =>
         uid ? (nameMap.get(uid) ?? uid) : null;
 
       const namedSeason: Season = {
-        ...season,
-        winnerId: getName(season.winnerId),
-        standings: season.standings?.map((row) => ({
+        ...targetSeason,
+        winnerId: getName(targetSeason.winnerId),
+        standings: targetSeason.standings?.map((row) => ({
           ...row,
           userId: getName(row.userId) ?? row.userId,
         })),
       };
 
-      const namedGames: GameDoc[] = seasonGames.map((game) => ({
+      const namedGames: GameDoc[] = mockGames.map((game) => ({
         ...game,
         winnerId: getName(game.winnerId) ?? game.winnerId,
         participants: game.participants?.map((uid) => getName(uid) ?? uid),
@@ -186,13 +254,18 @@ export async function GET(request: NextRequest) {
         summaryText
       );
 
-      await sendSeasonRecapEmail(recipientEmails, season.name, emailHtml);
+      await sendSeasonRecapEmail(
+        recipientEmails,
+        targetSeason.name,
+        emailHtml
+      );
 
-      sentSeasons.push(season.id);
+      sentSeasons.push(targetSeason.id);
     }
 
     return NextResponse.json({
       success: true,
+      mode: isDevMock ? 'dev-current-prod-as-last-season' : 'production',
       sentSeasons,
       sentTo: recipientEmails,
     });
