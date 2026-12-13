@@ -15,6 +15,30 @@ import {
 /** Adds the Firestore document id to a data shape once it's been read back. */
 export type WithId<T> = T & { id: string };
 
+export type AwardItem = {
+    num: string;
+    tag: string;
+    metric: string;
+    metricSub: string;
+    cardBg: string;
+    borderColor: string;
+    topBarBg: string;
+    topBarBorder: string;
+    numBg: string;
+    numColor: string;
+    tagColor: string;
+    titleColor: string;
+    nameColor: string;
+    metaColor: string;
+    boxBg: string;
+    boxBorder: string;
+    metricColor: string;
+    metricSubColor: string;
+    label: string;
+    name: string;
+    meta: string;
+  };
+
 // ---------------------------------------------------------------------------
 // Authorization
 // ---------------------------------------------------------------------------
